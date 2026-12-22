@@ -40,6 +40,12 @@ The materials are scans from [Poly Haven](https://polyhaven.com), free for any u
 
 To swap a scan, change it in `src/lib/materials.ts`, run `node scripts/make-materials.ts`, and copy the average colour it prints back into that file.
 
+## Opening a home
+
+A home opens as a flat plan, and its walls rise in a wave from left to right over two seconds. This plays for the sample, for each new reading and whenever you switch floors. You can turn and zoom throughout, and **Walk through** finishes it at once. If your system asks for reduced motion, the finished home shows straight away.
+
+`src/lib/plan/rise.ts` sets the timing. Only the drawing changes: the plan always has full-height walls, so walking and sunlight are worked out as usual.
+
 ## Walking through
 
 **Walk through** flies you down from above and in through the front door, which takes about three seconds. A drag, a tap or any walking key skips to the end, and Esc takes you back above. If your system asks for reduced motion, you start at eye level straight away.

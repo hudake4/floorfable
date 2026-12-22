@@ -268,6 +268,14 @@ button {
   inset: 0;
   overflow: hidden;
   pointer-events: none;
+  transition: opacity 0.4s;
+}
+
+/* See-through rather than hidden, so screen readers can still read them out. */
+.room-labels.rising {
+  opacity: 0;
+  /* Fades in, but never out. */
+  transition: none;
 }
 
 .room-labels > div {

@@ -7,15 +7,17 @@ import * as THREE from "three";
 import { GLASS } from "../lib/effects.ts";
 import { beforeFilm } from "../lib/film.ts";
 import { GLASS_THICKNESS, wallPieces, WALL_HEIGHT, type Plan, type Room, type Spot, type Wall } from "../lib/plan/build.ts";
+import { lowestRise } from "../lib/plan/rise.ts";
 import { findRoof } from "../lib/plan/roof.ts";
 import { formatArea, type Units } from "../lib/plan/units.ts";
-import { placePiece, solidWalls } from "../lib/plan/wall-geometry.ts";
+import { placePiece } from "../lib/plan/wall-geometry.ts";
 import { planArrival } from "../lib/plan/entrance.ts";
 import { EYE_HEIGHT, findBarriers, forward, step } from "../lib/plan/walk.ts";
 import { daylight, sunAt, sunDirection, type SunSettings } from "../lib/sun.ts";
 import { Ceilings } from "./Ceilings.tsx";
 import { Effects } from "./Effects.tsx";
 import { Ambient, RoomLight } from "./RoomLight.tsx";
+import { notRisen, RiseClock, useRisingShadows, useRisingWalls, type Rise } from "./useRise.ts";
 import { useSurfaces } from "./useSurfaces.ts";
 import { onTheGround, useFlight, type Entry } from "./useFlight.ts";
 
@@ -36,17 +38,21 @@ export function Stage({ plan, mode, units, sun, onLeaveWalk }: Props) {
   const held = useRef(new Set<string>());
   const labels = useRef<HTMLDivElement>(null);
   const entry = useRef(onTheGround());
+  const rise = useRef(notRisen());
 
   return (
     <>
       {/* Flat and without antialiasing, because Effects does both. */}
       <Canvas flat gl={{ antialias: false }} shadows="percentage" dpr={[1, 2]} frameloop="demand" camera={{ fov: 40, near: 0.05, far: size * 12 }}>
-        <RoomLight>{sun ? <Sunlight sun={sun} plan={plan} size={size} walking={walking} /> : <EvenLight walking={walking} entry={entry} />}</RoomLight>
+        <RiseClock plan={plan} rise={rise} walking={walking} />
+        <RoomLight>
+          {sun ? <Sunlight sun={sun} plan={plan} size={size} walking={walking} rise={rise} /> : <EvenLight walking={walking} entry={entry} />}
+        </RoomLight>
         <Mat size={size} cell={units === "ft" ? 0.9144 : 1} />
         {sun && !walking && <NorthArrow plan={plan} facing={sun.facing} />}
-        <Home plan={plan} walking={walking} entry={entry} />
+        <Home plan={plan} walking={walking} entry={entry} rise={rise} />
         {walking ? <Walker plan={plan} held={held.current} entry={entry} onLeave={onLeaveWalk} /> : <Overview plan={plan} size={size} />}
-        {!walking && <LabelTracker rooms={plan.rooms} labels={labels} />}
+        {!walking && <LabelTracker rooms={plan.rooms} labels={labels} rise={rise} />}
         <Effects walking={walking} reach={Math.hypot(plan.width, plan.depth) / 2 + size * 0.15} />
         <RedrawAfterLoss />
       </Canvas>
@@ -97,7 +103,7 @@ function EvenLight({ walking, entry }: { walking: boolean; entry: RefObject<Entr
 }
 
 /** Sun and sky for one moment. The roof casts a shadow even when it isn't drawn, so the sun only gets in through openings. */
-function Sunlight({ sun, plan, size, walking }: { sun: SunSettings; plan: Plan; size: number; walking: boolean }) {
+function Sunlight({ sun, plan, size, walking, rise }: { sun: SunSettings; plan: Plan; size: number; walking: boolean; rise: RefObject<Rise> }) {
   const position = sunAt(sun);
   const [x, y, z] = sunDirection(position, sun.facing);
   const light = daylight(position.altitude);
@@ -108,10 +114,11 @@ function Sunlight({ sun, plan, size, walking }: { sun: SunSettings; plan: Plan; 
   const far = away + size * 12;
   const texel = (reach * 2) / SHADOW_PIXELS;
   const lamp = useRef<THREE.DirectionalLight>(null);
+  const roof = useRisingShadows(lamp, rise);
   const gl = useThree((state) => state.gl);
 
   // Shadows depend on the sun and the home, not on where you look from, so they're only
-  // drawn again when this renders. Drawing them for every frame of a walk doubled its cost.
+  // drawn again when this renders, or while the walls rise. Drawing them for every frame of a walk doubled its cost.
   useLayoutEffect(() => {
     lamp.current!.shadow.needsUpdate = true;
   });
@@ -146,7 +153,9 @@ function Sunlight({ sun, plan, size, walking }: { sun: SunSettings; plan: Plan; 
         shadow-camera-near={0.1}
         shadow-camera-far={far}
       />
-      <Roof plan={plan} />
+      <group ref={roof}>
+        <Roof plan={plan} />
+      </group>
     </>
   );
 }
@@ -195,8 +204,10 @@ function NorthArrow({ plan, facing }: { plan: Plan; facing: number }) {
   );
 }
 
+type HomeProps = { plan: Plan; walking: boolean; entry: RefObject<Entry>; rise: RefObject<Rise> };
+
 /** Kept apart so that moving the sun doesn't rebuild every wall. */
-const Home = memo(function Home({ plan, walking, entry }: { plan: Plan; walking: boolean; entry: RefObject<Entry> }) {
+const Home = memo(function Home({ plan, walking, entry, rise }: HomeProps) {
   const surfaces = useSurfaces(plan.rooms);
   return (
     <>
@@ -204,7 +215,7 @@ const Home = memo(function Home({ plan, walking, entry }: { plan: Plan; walking:
         <Floor key={i} room={room} material={surfaces.floor(room.kind)} />
       ))}
       {walking && <Ceilings rooms={plan.rooms} material={surfaces.ceiling} entry={entry} />}
-      <Walls walls={plan.walls} material={surfaces.walls} />
+      <Walls walls={plan.walls} material={surfaces.walls} rise={rise} />
     </>
   );
 });
@@ -242,12 +253,13 @@ function Floor({ room, material }: { room: Room; material: THREE.Material }) {
   );
 }
 
-/** Keeps each room's label over the middle of its floor as the camera moves. */
-function LabelTracker({ rooms, labels }: { rooms: Room[]; labels: RefObject<HTMLDivElement | null> }) {
+/** Keeps each room's label over the middle of its floor as the camera moves, and lets them fade in once the walls are up. */
+function LabelTracker({ rooms, labels, rise }: { rooms: Room[]; labels: RefObject<HTMLDivElement | null>; rise: RefObject<Rise> }) {
   const spots = useMemo(() => rooms.map((r) => labelSpot(r.corners)), [rooms]);
   const point = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ camera, size }) => {
     camera.updateMatrixWorld();
+    labels.current?.classList.toggle("rising", lowestRise(rise.current.seconds) < 1);
     spots.forEach((spot, i) => {
       const label = labels.current?.children[i] as HTMLElement | undefined;
       if (!label) return;
@@ -260,26 +272,29 @@ function LabelTracker({ rooms, labels }: { rooms: Room[]; labels: RefObject<HTML
   return null;
 }
 
-function Walls({ walls, material }: { walls: Wall[]; material: THREE.Material }) {
-  const solid = useMemo(() => solidWalls(walls), [walls]);
-  useEffect(() => () => solid.dispose(), [solid]);
+function Walls({ walls, material, rise }: { walls: Wall[]; material: THREE.Material; rise: RefObject<Rise> }) {
+  const { solid, shadow, panes } = useRisingWalls(walls, rise);
   return (
     <>
-      <mesh geometry={solid} material={material} castShadow receiveShadow />
+      <mesh geometry={solid} material={material} customDepthMaterial={shadow} castShadow receiveShadow />
       {/* Panes stay separate, so the ones further away are drawn first and show through the nearer ones. */}
-      {walls.flatMap((wall, w) =>
-        wallPieces(wall)
-          .filter((p) => p.material === "glass")
-          .map((p, i) => {
-            const { position, angle } = placePiece(wall, p);
-            return (
-              <mesh key={`${w}-${i}`} position={position} rotation-y={angle}>
-                <boxGeometry args={[p.to - p.from, p.top - p.bottom, GLASS_THICKNESS]} />
-                <meshStandardMaterial {...GLASS} color="#a9d3e0" opacity={0.25} roughness={0.1} />
-              </mesh>
-            );
-          }),
-      )}
+      <group ref={panes}>
+        {walls.map((wall, w) => (
+          <group key={w}>
+            {wallPieces(wall)
+              .filter((p) => p.material === "glass")
+              .map((p, i) => {
+                const { position, angle } = placePiece(wall, p);
+                return (
+                  <mesh key={i} position={position} rotation-y={angle}>
+                    <boxGeometry args={[p.to - p.from, p.top - p.bottom, GLASS_THICKNESS]} />
+                    <meshStandardMaterial {...GLASS} color="#a9d3e0" opacity={0.25} roughness={0.1} />
+                  </mesh>
+                );
+              })}
+          </group>
+        ))}
+      </group>
     </>
   );
 }

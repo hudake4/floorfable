@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { floorFor, pictureUrl, SURFACES, type Surface, type SurfaceName } from "./materials.ts";
 import type { RoomKind } from "./plan/schema.ts";
+import { drawRisen } from "./rising-walls.ts";
 
 export type LoadPicture = (url: string) => Promise<TexImageSource>;
 
@@ -38,7 +39,7 @@ export function makeSurfaceMaterials(kinds: RoomKind[]): SurfaceMaterials {
   // Seen only from below, so the camera can look and fly in through it from above.
   const ceiling = make("plaster", { side: THREE.FrontSide });
   // White here, because the walls' corners carry their own colours.
-  const walls = make("plaster", { color: "#ffffff", vertexColors: true, shadowSide: THREE.DoubleSide });
+  const walls = drawRisen(make("plaster", { color: "#ffffff", vertexColors: true, shadowSide: THREE.DoubleSide }));
   const uses = [...floors, ["plaster", ceiling], ["plaster", walls]] as [SurfaceName, THREE.MeshStandardMaterial][];
 
   return {

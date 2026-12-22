@@ -2,7 +2,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useContext, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 import { Color, MathUtils } from "three";
-import type { HemisphereLight } from "three";
+import type { DirectionalLight, HemisphereLight } from "three";
 
 import type { Daylight } from "../../lib/daylight.ts";
 import { splitAmbient } from "./room-light.ts";
@@ -19,6 +19,8 @@ export function Ambient({ light, corners, from = light, progress = alreadyThere 
   const first = splitAmbient(from, hasPicture);
   const last = splitAmbient(light, hasPicture);
   const even = useRef<HemisphereLight>(null);
+  const front = useRef<DirectionalLight>(null);
+  const back = useRef<DirectionalLight>(null);
   const goal = useMemo(() => new Color(), []);
   useFrame(() => {
     const share = progress();
@@ -28,12 +30,15 @@ export function Ambient({ light, corners, from = light, progress = alreadyThere 
       even.current.color.set(from.color).lerp(goal.set(light.color), share);
       even.current.groundColor.set(from.bounce).lerp(goal.set(light.bounce), share);
     }
+    for (const lamp of [front.current, back.current]) {
+      lamp?.color.set(from.color).lerp(goal.set(light.color), share);
+    }
   });
   return (
     <>
       <hemisphereLight ref={even} />
-      <directionalLight position={[1, 1.6, 0.4]} color={light.color} intensity={corners} />
-      <directionalLight position={[-0.3, 0.6, -1]} color={light.color} intensity={corners / 2} />
+      <directionalLight ref={front} position={[1, 1.6, 0.4]} intensity={corners} />
+      <directionalLight ref={back} position={[-0.3, 0.6, -1]} intensity={corners / 2} />
     </>
   );
 }

@@ -11,32 +11,37 @@ import { Ambient } from "./Ambient.tsx";
 import { beforeFilm } from "./effects/before-film.ts";
 import type { EntryRef } from "./entry.ts";
 import type { RiseRef } from "./rise.ts";
-import { Roof } from "./Roof.tsx";
 import { RoomLight } from "./RoomLight.tsx";
+import { RealSky } from "./sky/RealSky.tsx";
+import type { Fade } from "./sky/sky.ts";
+import { useRealSky } from "./sky/use-real-sky.ts";
 import { MAT, SKY } from "./stage-colors.ts";
-import { useSunShadows } from "./use-sun-shadows.ts";
+import { SunLamp } from "./SunLamp.tsx";
 
 const ABOVE = beforeFilm(MAT);
 const INSIDE = beforeFilm(SKY);
-const SHADOW_PIXELS = 4096;
-const SHADOW_MARGIN = 2;
+const OUT_OF_SIGHT: Fade = [1e6, 2e6];
 const INDOOR_LIGHT = { color: "#ffffff", bounce: "#f1ede4", intensity: 2.3 };
 const TABLE_LIGHT = { color: "#ffffff", bounce: "#b9c4ba", intensity: 2 };
 
-type SunlightProps = { sun: SunSettings; plan: Plan; size: number; rise: RiseRef };
-type LightingProps = {
-  sun: SunSettings | null;
+type SunlightProps = {
+  sun: SunSettings;
   plan: Plan;
   size: number;
   walking: boolean;
   entry: EntryRef;
   rise: RiseRef;
 };
+type LightingProps = Omit<SunlightProps, "sun"> & { sun: SunSettings | null };
 
 export function Lighting({ sun, plan, size, walking, entry, rise }: LightingProps): ReactNode {
   return (
     <RoomLight>
-      {sun ? <Sunlight sun={sun} plan={plan} size={size} rise={rise} /> : <EvenLight walking={walking} entry={entry} />}
+      {sun ? (
+        <Sunlight sun={sun} plan={plan} size={size} walking={walking} entry={entry} rise={rise} />
+      ) : (
+        <EvenLight walking={walking} entry={entry} />
+      )}
     </RoomLight>
   );
 }
@@ -55,42 +60,40 @@ function EvenLight({ walking, entry }: { walking: boolean; entry: EntryRef }): R
   );
 }
 
-function Sunlight({ sun, plan, size, rise }: SunlightProps): ReactNode {
+function Sunlight({ sun, plan, size, walking, entry, rise }: SunlightProps): ReactNode {
   const position = sunAt(sun);
-  const [x, y, z] = sunDirection(position, sun.facing);
   const light = daylight(position.altitude);
   const view = useMemo(() => beforeFilm(light.view), [light.view]);
-  const reach = Math.hypot(plan.width, plan.depth) / 2 + SHADOW_MARGIN;
-  const away = reach * 2;
-  const far = away + size * 12;
-  const texel = (reach * 2) / SHADOW_PIXELS;
-  const { lamp, roof } = useSunShadows(rise);
+  const real = useRealSky(position.altitude);
+  const outside = real.light?.light ?? light;
+  const fade: Fade = [size * 6, size * 11];
+  const shown = (): number => (walking ? real.arrival() * entry.current.progress : 0);
 
   return (
     <>
       <color attach="background" args={[view]} />
-      <fog attach="fog" args={[view, size * 6, size * 11]} />
-      <Ambient light={light.sky} corners={light.sky.intensity * 0.3} />
-      <directionalLight
-        ref={lamp}
-        castShadow
-        shadow-autoUpdate={false}
-        position={[x * away, y * away, z * away]}
-        color={light.sun.color}
-        intensity={light.sun.intensity}
-        shadow-mapSize={[SHADOW_PIXELS, SHADOW_PIXELS]}
-        shadow-bias={-0.01 / far}
-        shadow-normalBias={texel * 1.5}
-        shadow-camera-left={-reach}
-        shadow-camera-right={reach}
-        shadow-camera-top={reach}
-        shadow-camera-bottom={-reach}
-        shadow-camera-near={0.1}
-        shadow-camera-far={far}
+      <fog attach="fog" args={[view, ...(real.sky ? OUT_OF_SIGHT : fade)]} />
+      {real.sky && real.light && (
+        <RealSky
+          sky={real.sky}
+          light={real.light}
+          position={position}
+          facing={sun.facing}
+          flat={view}
+          fade={fade}
+          shown={shown}
+        />
+      )}
+      <Ambient light={outside.sky} from={light.sky} progress={real.arrival} corners={light.sky.intensity * 0.3} />
+      <SunLamp
+        plan={plan}
+        size={size}
+        direction={sunDirection(position, sun.facing)}
+        light={outside.sun}
+        from={light.sun}
+        progress={real.arrival}
+        rise={rise}
       />
-      <group ref={roof}>
-        <Roof plan={plan} />
-      </group>
     </>
   );
 }

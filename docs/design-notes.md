@@ -52,6 +52,27 @@ Code comments aren't allowed in this repo. These are the reasons that names and 
 - **Shared locations are rounded to a tenth of a degree.** That moves the sun by nothing you could see and doesn't pin down a home.
 - **Clock formatters are kept** (`src/lib/sun.ts`). Making one is slow, and playing the day needs several for every frame.
 
+## The real sky
+
+- **One function turns the plan's directions into the sky's** (`src/components/stage/sky/sky-frame.ts`): x east, y up and z south, turned by the way the plan faces. The sun comes from `src/lib/sun.ts`, like the shadows, never from the package's own calendar.
+- **The data is only the view from sea level, looking up.** The package keeps views down at the ground in the first half of its table. Those are never read, so `Sky` leaves that half empty. Below the horizon, the horizon's colour goes on.
+- **The data is base64 inside JSON,** because the comment check refuses `.bin` files. It holds the same numbers, and the server compresses it to less than the plain file.
+- **Each spot in the table holds red, green, blue and the red of the haze around the sun.** The haze's other colours follow from its red, as in the package's `GetExtrapolatedSingleMieScattering`.
+- **`air.ts` reads the table the way the graphics card does,** so the light in the home matches the sky that's drawn.
+- **Brightness follows the plain sky of the same hour.** The real range is far too wide for a screen. The middle of 16 spots sets the exposure, so the glow around the sun doesn't darken everything else.
+- **Sunlight from straight above counts as white,** as it does to a camera. At dusk `DUSK_BALANCE` adds blue, because the data holds three colours of light, not all of them, which turns the blue of dusk to purple.
+- **The sky's brightness levels off** below `BRIGHTEST_SKY`. Otherwise the glow around a low sun washes out to white and hides it.
+- **The sky is never drawn for a sun lower than -4.5 degrees.** The data gets too coarse and dim, which would show as jumps, so from there dusk fades into the plain night.
+- **Indoor light takes only half of the sky's tint,** and none at night, because walls and floors take the edge off it as light bounces around.
+- **The sun is brighter than anything else but far below the truth,** which would drown the glow around windows. A little glare keeps it from being only a small dot.
+- **The dome turns with the camera, never gets closer and is always as far off as can be.** It uses no more than the camera drawing it, so floors can reflect it too. Floors brighten it by the same amount as the flat sky, which it matches in brightness, and they blur the sun's small disc into the shine of its lamp.
+- **A sheet over the mat fades it into the sky,** the way fog does with a flat one. It's drawn over the mat's lines and behind the glass, so there's no haze over the home.
+- **The fog moves out of sight instead of going away,** because without any, every material would have to be made again.
+- **From above the sky stays flat,** and it fades in with the flight down. It also fades in over 0.8 seconds once it has loaded.
+- **The shaders are ready before the sky is shown,** so its first frame isn't held up. If anything fails, the flat sky simply stays.
+- **The sky's data must match checksums kept in the code** (`src/lib/sky-data.ts`). Data damaged without a change in size would otherwise draw a sky in the wrong colours instead of leaving the flat one.
+- **A little noise hides the steps between dark colours,** which would show as bands at dusk.
+
 ## Drawing the home
 
 - **Frames are only drawn when something changes.** Anything that starts a movement calls `invalidate()` to ask for the first one, and `Walker` asks for the next while a key is held.

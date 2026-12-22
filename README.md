@@ -91,14 +91,20 @@ The light is even by default. Switch on **Real sunlight** to see where the sun f
 
 `src/lib/sun.ts` works out the sun's position, and `src/lib/plan/roof.ts` adds an unseen roof so the sun only gets in through windows and open doors. Every door stands open, including the garage's. Direct sun is accurate; light bouncing around a room is only approximated, so rooms without windows look brighter than they would be. Neighbouring buildings, trees and roof overhangs aren't included. All of this runs in the browser and costs nothing.
 
+While you walk, and through the windows, you see a sky worked out from how air scatters sunlight at that hour, with the sun where the shadows say it is. The light in the home takes its colours from it. From above, the cutting mat stays the background. Clouds, weather and stars aren't included, and night is a plain dark blue, bright enough indoors to find your way around.
+
+The sky needs the High quality level. It loads only once you switch sunlight on: about 160 KB, all from this app. On Low, or if it can't load, the sky is one plain colour that changes with the hour.
+
+`src/components/stage/sky/sky-light.ts` works out the sky's colours and `sky.ts` beside it draws it, using [`@takram/three-atmosphere`](https://github.com/takram-design-engineering/three-geospatial/tree/main/packages/atmosphere). Its data is cut from 33 MB to 130 KB by keeping only the view from the ground; `public/sky/SOURCES.md` lists its source and licence. After updating the package, run `node scripts/make-sky.ts` to cut the data again, and copy the checksums it prints to `src/lib/sky-data.ts`.
+
 ## Lighting quality
 
 The view has two quality levels, set under **Quality**:
 
-| | Corner shadows | Film-style colour | Floor reflections | Glow around bright windows | Distance blur, from above only |
-| --- | --- | --- | --- | --- | --- |
-| **High** | finer | yes | yes | yes | yes |
-| **Low** | yes | yes | no | no | no |
+| | Corner shadows | Film-style colour | Floor reflections | Glow around bright windows | Distance blur, from above only | Real sky, in sunlight |
+| --- | --- | --- | --- | --- | --- | --- |
+| **High** | finer | yes | yes | yes | yes | yes |
+| **Low** | yes | yes | no | no | no | no |
 
 The first visit starts on High, or on Low for touch screens and devices with two cores or 2 GB of memory. If frames then prove slow, below about 40 a second, it drops to Low until the page is reloaded. A level you pick yourself is remembered in the browser and never overruled.
 

@@ -16,7 +16,7 @@ export function sinDegrees(degrees: number): number {
   return Math.sin(degrees * DEGREE);
 }
 
-function cosDegrees(degrees: number): number {
+export function cosDegrees(degrees: number): number {
   return Math.cos(degrees * DEGREE);
 }
 

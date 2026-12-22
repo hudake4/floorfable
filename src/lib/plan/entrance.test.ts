@@ -8,25 +8,30 @@ import { buildPlan } from "./build.ts";
 import { findLanding, planArrival } from "./entrance.ts";
 import { findFrontDoors } from "./front-doors.ts";
 import type { FrontDoor } from "./front-doors.ts";
+import { FURNITURE } from "./furniture/catalog.ts";
+import type { Piece } from "./furniture/catalog.ts";
+import { furnitureBarriers } from "./furniture/solid.ts";
 import { isInside } from "./geometry.ts";
 import type { Spot } from "./geometry.ts";
 import type { Plan } from "./model.ts";
+import { surroundingsOf } from "./surroundings.ts";
 import { findBarriers, findStart, forward, isClear, step } from "./walk.ts";
-import type { Barrier } from "./walk.ts";
 
 const HALL: Line = [1, 6, 1.9, 6];
 const LIVING: Line = [4, 6, 4.9, 6];
 const GARAGE: Line = [7.3, 6, 9.7, 6];
 
-const arrive = (plan: Plan, extra: Barrier[] = []) => planArrival(plan, [...findBarriers(plan), ...extra]);
+const arrive = (plan: Plan, extra: Piece[] = []) => planArrival(surroundingsOf(plan, extra));
 const roomAt = (plan: Plan, spot: Spot) => plan.rooms.find(({ corners }) => isInside(spot, corners))?.name;
-const placeFurniture = (x: number, z: number): Barrier => ({
-  start: { x: x - 0.5, z },
-  end: { x: x + 0.5, z },
-  length: 1,
-  halfThickness: 0.5,
+const placeWardrobe = (x: number, z: number): Piece => ({
+  type: "wardrobe",
+  at: { x, z },
+  angle: 0,
+  width: 1,
+  depth: 1,
+  height: FURNITURE.wardrobe.height,
 });
-const blockDoor = ({ middle }: FrontDoor) => placeFurniture(middle.x, middle.z - 0.7);
+const blockDoor = ({ middle }: FrontDoor) => placeWardrobe(middle.x, middle.z - 0.7);
 const firstDoorOf = (plan: Plan) => itemAt(findFrontDoors(plan), 0);
 
 function walkBackOut(plan: Plan): Spot {
@@ -63,12 +68,12 @@ describe("planArrival", () => {
   it("stops short of furniture, and turns away from a wall close ahead", () => {
     const plan = threeRooms([HALL]);
     const open = arrive(plan);
-    const wardrobe = placeFurniture(firstDoorOf(plan).middle.x, open.at.z - 0.5);
+    const wardrobe = placeWardrobe(firstDoorOf(plan).middle.x, open.at.z - 0.5);
     const near = arrive(plan, [wardrobe]);
 
     expect(near.door).not.toBeNull();
     expect(near.at.z).toBeGreaterThan(open.at.z);
-    expect(isClear(near.at, [wardrobe])).toBe(true);
+    expect(isClear(near.at, furnitureBarriers([wardrobe]))).toBe(true);
     expect(near.heading).not.toBeCloseTo(open.heading);
   });
 
@@ -77,7 +82,7 @@ describe("planArrival", () => {
     const hall = firstDoorOf(plan);
     const blocked = blockDoor(hall);
 
-    expect(findLanding(hall, [...findBarriers(plan), blocked])).toBeNull();
+    expect(findLanding(hall, surroundingsOf(plan, [blocked]).barriers)).toBeNull();
     expect(arrive(plan, [blocked]).door?.into?.name).toBe("Living");
   });
 
@@ -95,15 +100,15 @@ describe("planArrival", () => {
 
     expect(door).toBeNull();
     expect(approach).not.toBeNull();
-    expect({ at, heading }).toStrictEqual(findStart(plan, [...findBarriers(plan), ...extra]));
+    expect({ at, heading }).toStrictEqual(findStart(plan, surroundingsOf(plan, extra).barriers));
   });
 
   it("moves the usual starting spot out of anything standing on it", () => {
     const plan = threeRooms([]);
     const usual = findStart(plan, findBarriers(plan)).at;
-    const table = placeFurniture(usual.x + 0.2, usual.z + 0.1);
+    const table = placeWardrobe(usual.x + 0.2, usual.z + 0.1);
 
-    expect(isClear(arrive(plan, [table]).at, [table])).toBe(true);
+    expect(isClear(arrive(plan, [table]).at, furnitureBarriers([table]))).toBe(true);
   });
 
   it("copes with a plan that names no rooms", () => {

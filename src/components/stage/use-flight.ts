@@ -6,7 +6,7 @@ import type { PerspectiveCamera } from "three";
 import type { Arrival } from "../../lib/plan/entrance.ts";
 import { FLIGHT_SECONDS, planFlight } from "../../lib/plan/flight.ts";
 import type { Flight, FlightPose, Pose } from "../../lib/plan/flight.ts";
-import type { Plan } from "../../lib/plan/model.ts";
+import type { Block } from "../../lib/plan/wall-gaps.ts";
 import { onTheGround } from "./entry.ts";
 import type { EntryRef } from "./entry.ts";
 import { asPerspective } from "./perspective.ts";
@@ -15,7 +15,7 @@ const WALKING_FOV = 70;
 const FIRST_FRAME = 1 / 60;
 const LONGEST_FRAME = 0.1;
 
-export function useFlight(plan: Plan, arrival: Arrival, entry: EntryRef): (delta: number) => boolean {
+export function useFlight(blocks: Block[], arrival: Arrival, entry: EntryRef): (delta: number) => boolean {
   const camera = asPerspective(useThree((state) => state.camera));
   const flight = useRef<Flight | null>(null);
   const seconds = useRef(0);
@@ -38,7 +38,7 @@ export function useFlight(plan: Plan, arrival: Arrival, entry: EntryRef): (delta
       return false;
     }
     if (!entry.current.skip) {
-      flight.current ??= planFlight(plan, arrival, poseOf(camera), WALKING_FOV);
+      flight.current ??= planFlight(blocks, arrival, poseOf(camera), WALKING_FOV);
     }
     seconds.current += seconds.current === 0 ? FIRST_FRAME : Math.min(delta, LONGEST_FRAME);
     if (!flight.current || entry.current.skip || seconds.current >= FLIGHT_SECONDS) {

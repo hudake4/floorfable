@@ -30,7 +30,16 @@ To use a key, copy `.env.example` to `.env.local` and paste the key there. Never
 3. `src/server/image.ts` turns the picture of that floor the right way up, cuts off blank borders and resizes it, so the positions Claude reports match its pixels.
 4. `src/server/read-plan.ts` sends it to Claude, which returns walls, doors, windows, rooms and printed measurements in the compact format set by `src/server/reply.ts`.
 5. `src/lib/plan/build.ts` works out the real-world scale, squares up the walls, closes the corners and cuts the openings.
-6. `src/components/stage/Stage.tsx` draws the result. `src/lib/plan/walk.ts` stops you walking through walls.
+6. `src/lib/plan/furniture/furnish.ts` chooses furniture for each room.
+7. `src/components/stage/Stage.tsx` draws the result. `src/lib/plan/walk.ts` stops you walking through walls and furniture.
+
+## Furniture
+
+Living rooms, dining rooms, kitchens, bedrooms, bathrooms, laundries and offices get simple furniture at real sizes. Other rooms stay empty. The **Furniture** switch hides it, and then you can walk where it stood.
+
+Fixed rules in the browser place it, so it costs nothing and the same plan always looks the same. Large pieces stand against walls, 80 cm stays clear on both sides of every door and passage, and nothing taller than 1 m stands in front of a window. `src/lib/plan/furniture/ground.ts` checks that every room can still be reached on foot. Whatever doesn't fit is left out, so a small or oddly shaped room may stay nearly empty. These are ordinary pieces for judging space, not products you can buy.
+
+The models are Kenney's Furniture Kit, which is in the public domain (CC0). `public/furniture/SOURCES.md` lists where each came from. To change a size, edit `src/lib/plan/furniture/catalog.ts` and run `scripts/make-furniture.ts`.
 
 ## Accounts and Fables
 
@@ -83,7 +92,7 @@ A home opens as a flat plan, and its walls rise in a wave from left to right ove
 
 **Walk through** flies you down from above and in through the front door, which takes about three seconds. A drag, a tap or any walking key skips to the end, and Esc takes you back above. If your system asks for reduced motion, you start at eye level straight away.
 
-Plans don't say which door is the front one, so `src/lib/plan/front-doors.ts` works it out: a door from outside into a hallway if there is one, then a living room, then any other room. It never picks a garage door, and uses a door off a patio or balcony only if there's no other. If no door will do, or the way in is blocked, you come down from above into the largest room. `src/lib/plan/flight.ts` plans a path that stays clear of the walls.
+Plans don't say which door is the front one, so `src/lib/plan/front-doors.ts` works it out: a door from outside into a hallway if there is one, then a living room, then any other room. It never picks a garage door, and uses a door off a patio or balcony only if there's no other. If no door will do, or the way in is blocked, you come down from above into the largest room. `src/lib/plan/flight.ts` plans a path that stays clear of the walls and the furniture.
 
 ## Sunlight
 

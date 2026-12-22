@@ -2,10 +2,10 @@ import { itemAt } from "../item-at.ts";
 import { climbOverWalls } from "./climb.ts";
 import type { Arrival } from "./entrance.ts";
 import { clamp } from "./geometry.ts";
-import type { Plan } from "./model.ts";
 import { away, between, curve, headingOf, spanOf } from "./path.ts";
 import type { Point } from "./path.ts";
 import { EYE_HEIGHT } from "./walk.ts";
+import type { Block } from "./wall-gaps.ts";
 import { WALL_HEIGHT } from "./walls.ts";
 
 export type Pose = Point & { heading: number; pitch: number; fov: number };
@@ -21,12 +21,12 @@ const EXTRA_PACE_PER_METER = 0.7;
 const FOCUS_DISTANCE = 2.5;
 const DEGREE = Math.PI / 180;
 
-export function planFlight(plan: Plan, arrival: Arrival, from: Pose, fov: number): Flight | null {
+export function planFlight(blocks: Block[], arrival: Arrival, from: Pose, fov: number): Flight | null {
   const { approach } = arrival;
   if (!approach) {
     return null;
   }
-  const climb = climbOverWalls({ x: from.x, y: from.y, z: from.z }, plan);
+  const climb = climbOverWalls({ x: from.x, y: from.y, z: from.z }, blocks);
   const route = timeRoute([...climb, ...crossOver(climb, approach).slice(1), ...approach.slice(1)]);
   const timeAt = (index: number): number => itemAt(route.times, index) / route.total;
   const approachStart = route.path.length - approach.length;

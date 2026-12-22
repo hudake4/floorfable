@@ -14,6 +14,10 @@ export function middleOf({ start, end }: Segment): Spot {
   return { x: (start.x + end.x) / 2, z: (start.z + end.z) / 2 };
 }
 
+export function spotBetween(from: Spot, to: Spot, share: number): Spot {
+  return { x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share };
+}
+
 export function boundsOf(spots: Spot[]): Bounds {
   const across = spots.map(({ x }) => x);
   const down = spots.map(({ z }) => z);

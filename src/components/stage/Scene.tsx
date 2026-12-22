@@ -6,6 +6,7 @@ import type { Units } from "../../lib/plan/units.ts";
 import type { SunSettings } from "../../lib/sun.ts";
 import { Effects } from "./effects/Effects.tsx";
 import type { EntryRef } from "./entry.ts";
+import { Furniture } from "./Furniture.tsx";
 import { Ground } from "./Ground.tsx";
 import { HomeModel } from "./HomeModel.tsx";
 import { Lighting } from "./Lighting.tsx";
@@ -13,6 +14,7 @@ import { Overview } from "./Overview.tsx";
 import { RedrawAfterLoss } from "./RedrawAfterLoss.tsx";
 import { notRisen } from "./rise.ts";
 import { RiseClock } from "./RiseClock.tsx";
+import type { FurnitureState } from "./use-furniture.ts";
 import type { HeldActions } from "./walk-actions.ts";
 import { Walker } from "./Walker.tsx";
 
@@ -22,6 +24,7 @@ type SceneProps = {
   walking: boolean;
   units: Units;
   sun: SunSettings | null;
+  furniture: FurnitureState;
   held: HeldActions;
   entry: EntryRef;
   labels: RefObject<HTMLDivElement | null>;
@@ -29,7 +32,7 @@ type SceneProps = {
 };
 
 export function Scene(props: SceneProps): ReactNode {
-  const { plan, size, walking, units, sun, held, entry, labels, onLeaveWalk } = props;
+  const { plan, size, walking, units, sun, furniture, held, entry, labels, onLeaveWalk } = props;
   const rise = useRef(notRisen());
   return (
     <>
@@ -37,8 +40,9 @@ export function Scene(props: SceneProps): ReactNode {
       <Lighting sun={sun} plan={plan} size={size} walking={walking} entry={entry} rise={rise} />
       <Ground plan={plan} size={size} units={units} arrowFacing={sun && !walking ? sun.facing : null} />
       <HomeModel plan={plan} walking={walking} entry={entry} rise={rise} />
+      {furniture.models && <Furniture pieces={furniture.pieces} models={furniture.models} rise={rise} />}
       {walking ? (
-        <Walker plan={plan} held={held} entry={entry} onLeave={onLeaveWalk} />
+        <Walker plan={plan} furniture={furniture} held={held} entry={entry} onLeave={onLeaveWalk} />
       ) : (
         <Overview plan={plan} size={size} labels={labels} rise={rise} />
       )}

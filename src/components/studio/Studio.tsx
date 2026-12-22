@@ -21,6 +21,7 @@ export function Studio({ user }: { user: User | null }): ReactNode {
   const [units, setUnits] = useState<Units>("ft");
   const homes = useHomes();
   const { home, building, mode, progress, problem, changeMode, upload, pick, readAgain, cancel } = homes;
+  const [furnished, setFurnished] = useState(true);
   const { isOn, sun, toggle, change, restore } = useSun();
   const { target, isDropping } = useFileDrop<HTMLElement>(upload);
 
@@ -38,9 +39,10 @@ export function Studio({ user }: { user: User | null }): ReactNode {
           mode={mode}
           units={units}
           sun={isOn ? sun : null}
+          furnished={furnished}
           onLeaveWalk={() => changeMode("model")}
         />
-        <StageBar mode={mode} units={units} onChange={changeMode} />
+        <StageBar mode={mode} units={units} furnished={furnished} onChange={changeMode} onFurnish={setFurnished} />
       </section>
 
       <SunPanel on={isOn} sun={sun} onToggle={toggle} onChange={change} />

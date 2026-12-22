@@ -3,7 +3,7 @@ import type { Plan } from "../lib/plan/model.ts";
 import type { OpeningKind, RawPlan, RoomKind } from "../lib/plan/schema.ts";
 
 export type Line = [startX: number, startZ: number, endX: number, endZ: number];
-type Corner = [x: number, z: number];
+export type Corner = [x: number, z: number];
 type Layout = {
   outer: Line[];
   inner?: Line[];

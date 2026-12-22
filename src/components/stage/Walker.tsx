@@ -5,15 +5,24 @@ import type { ReactNode } from "react";
 import { planArrival } from "../../lib/plan/entrance.ts";
 import type { Spot } from "../../lib/plan/geometry.ts";
 import type { Plan } from "../../lib/plan/model.ts";
-import { EYE_HEIGHT, findBarriers, forward, step } from "../../lib/plan/walk.ts";
+import { surroundingsOf } from "../../lib/plan/surroundings.ts";
+import { EYE_HEIGHT, forward, step } from "../../lib/plan/walk.ts";
 import type { EntryRef } from "./entry.ts";
 import { useDragToLook } from "./use-drag-to-look.ts";
 import type { Look } from "./use-drag-to-look.ts";
 import { useFlight } from "./use-flight.ts";
+import type { FurnitureState } from "./use-furniture.ts";
+import { useSolidFurniture } from "./use-solid-furniture.ts";
 import { useWalkKeys } from "./use-walk-keys.ts";
 import type { HeldActions, WalkAction } from "./walk-actions.ts";
 
-type WalkerProps = { plan: Plan; held: HeldActions; entry: EntryRef; onLeave: () => void };
+type WalkerProps = {
+  plan: Plan;
+  furniture: FurnitureState;
+  held: HeldActions;
+  entry: EntryRef;
+  onLeave: () => void;
+};
 
 const WALK_SPEED = 2.2;
 const TURN_SPEED = 1.8;
@@ -21,14 +30,15 @@ const LONGEST_FRAME = 0.1;
 const ORDINARY_FRAME = 1 / 60;
 const BEFORE_OTHERS = -1;
 
-export function Walker({ plan, held, entry, onLeave }: WalkerProps): ReactNode {
+export function Walker({ plan, furniture, held, entry, onLeave }: WalkerProps): ReactNode {
   const { camera, gl } = useThree();
-  const barriers = useMemo(() => findBarriers(plan), [plan]);
-  const start = useMemo(() => planArrival(plan, barriers), [plan, barriers]);
-  const fly = useFlight(plan, start, entry);
+  const surroundings = useMemo(() => surroundingsOf(plan, furniture.pieces), [plan, furniture.pieces]);
+  const start = useMemo(() => planArrival(surroundings), [surroundings]);
+  const fly = useFlight(surroundings.blocks, start, entry);
   const at = useRef<Spot>(start.at);
   const look = useRef<Look>({ heading: start.heading, pitch: 0 });
   const isMoving = useRef(false);
+  const barriers = useSolidFurniture(plan, furniture, at);
 
   useWalkKeys(held, entry, onLeave);
   useDragToLook(gl.domElement, look, entry);

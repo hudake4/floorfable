@@ -11,19 +11,28 @@ import { onTheGround } from "./entry.ts";
 import { RoomLabels } from "./RoomLabels.tsx";
 import { Scene } from "./Scene.tsx";
 import { TouchPad } from "./TouchPad.tsx";
+import { useFurniture } from "./use-furniture.ts";
 import type { ViewMode } from "./view-mode.ts";
 import type { WalkAction } from "./walk-actions.ts";
 
-type StageProps = { plan: Plan; mode: ViewMode; units: Units; sun: SunSettings | null; onLeaveWalk: () => void };
+type StageProps = {
+  plan: Plan;
+  mode: ViewMode;
+  units: Units;
+  sun: SunSettings | null;
+  furnished: boolean;
+  onLeaveWalk: () => void;
+};
 
 const SMALLEST_STAGE = 4;
 
-export function Stage({ plan, mode, units, sun, onLeaveWalk }: StageProps): ReactNode {
+export function Stage({ plan, mode, units, sun, furnished, onLeaveWalk }: StageProps): ReactNode {
   const size = Math.max(plan.width, plan.depth, SMALLEST_STAGE);
   const walking = mode === "walk";
   const held = useRef(new Set<WalkAction>());
   const labels = useRef<HTMLDivElement>(null);
   const entry = useRef(onTheGround());
+  const furniture = useFurniture(plan, furnished);
 
   return (
     <>
@@ -41,6 +50,7 @@ export function Stage({ plan, mode, units, sun, onLeaveWalk }: StageProps): Reac
           walking={walking}
           units={units}
           sun={sun}
+          furniture={furniture}
           held={held}
           entry={entry}
           labels={labels}

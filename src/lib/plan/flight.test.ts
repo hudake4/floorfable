@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { FLOWN_HOMES, STEPS, WALKING_FOV } from "../../test/flights.ts";
+import { STEPS, WALKING_FOV } from "../../test/flights.ts";
+import { FLOWN_HOMES } from "../../test/flown-homes.ts";
 import { itemAt } from "../item-at.ts";
 import { FLIGHT_SECONDS } from "./flight.ts";
 import type { FlightPose, Pose } from "./flight.ts";
@@ -11,7 +12,7 @@ import type { Plan } from "./model.ts";
 import { spanOf } from "./path.ts";
 import type { Point } from "./path.ts";
 import { EYE_HEIGHT } from "./walk.ts";
-import { gapToWalls, WALL_GAP, wallBlocks } from "./wall-gaps.ts";
+import { gapToBlocks, CAMERA_GAP, wallBlocks } from "./wall-gaps.ts";
 import { WALL_HEIGHT } from "./walls.ts";
 
 const POSE_KEYS = ["x", "y", "z", "heading", "pitch", "fov"] as const;
@@ -64,10 +65,10 @@ describe.each(FLOWN_HOMES)("flying into $name", ({ plan, flights }) => {
 
   it("stays clear of every wall once it's over them, down to the last step", () => {
     const gaps = flights.map(({ poses }) =>
-      Math.min(...poses.filter(({ climbing }) => !climbing).map((pose) => gapToWalls(pose, blocks))),
+      Math.min(...poses.filter(({ climbing }) => !climbing).map((pose) => gapToBlocks(pose, blocks))),
     );
 
-    expect(Math.min(...gaps)).toBeGreaterThan(WALL_GAP - 0.01);
+    expect(Math.min(...gaps)).toBeGreaterThan(CAMERA_GAP - 0.01);
   });
 
   it("moves, turns and widens smoothly", () => {

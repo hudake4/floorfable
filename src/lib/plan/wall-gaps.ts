@@ -15,7 +15,7 @@ export type Block = {
 };
 
 export const OVER_WALLS = WALL_HEIGHT + 0.3;
-export const WALL_GAP = 0.15;
+export const CAMERA_GAP = 0.15;
 const SEARCH_ROUNDS = 40;
 
 export function wallBlocks(plan: Plan): Block[] {
@@ -33,8 +33,12 @@ export function wallBlocks(plan: Plan): Block[] {
   });
 }
 
-export function gapToWalls(point: Point, blocks: Block[]): number {
+export function gapToBlocks(point: Point, blocks: Block[]): number {
   return Math.min(...blocks.map((block) => gapTo(block, point)));
+}
+
+export function blocksAround(point: Point, blocks: Block[]): Block[] {
+  return blocks.filter((block) => gapTo(block, point) > 0);
 }
 
 export function gapAlong(from: Point, to: Point, blocks: Block[]): number {

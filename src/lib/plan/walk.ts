@@ -1,5 +1,7 @@
 import { itemAt } from "../item-at.ts";
-import { boundsOf, clamp, distance, isInside } from "./geometry.ts";
+import { distanceToBox } from "./box.ts";
+import type { Box } from "./box.ts";
+import { boundsOf, clamp, distance, isInside, spotBetween } from "./geometry.ts";
 import type { Segment, Spot } from "./geometry.ts";
 import type { Plan } from "./model.ts";
 import { distanceToWall, pointOnWall, wallPieces } from "./walls.ts";
@@ -27,6 +29,11 @@ export function findBarriers(plan: Plan): Barrier[] {
         halfThickness: wall.thickness / 2,
       })),
   );
+}
+
+export function barrierBox({ start, end, length, halfThickness }: Barrier): Box {
+  const along = { x: (end.x - start.x) / length, z: (end.z - start.z) / length };
+  return { at: spotBetween(start, end, 0.5), along, width: length, depth: halfThickness * 2 };
 }
 
 export function step(from: Spot, move: Spot, barriers: Barrier[]): Spot {
@@ -77,7 +84,7 @@ export function findStart(plan: Plan, barriers: Barrier[]): { at: Spot; heading:
   const [largestRoom] = plan.rooms
     .filter(({ kind }) => kind !== "outdoor")
     .toSorted((first, second) => second.area - first.area);
-  const at = largestRoom ? mostOpenSpot(largestRoom.corners, plan) : { x: 0, z: 0 };
+  const at = largestRoom ? mostOpenSpot(largestRoom.corners, plan, barriers) : { x: 0, z: 0 };
   return { at, heading: findLongestView(at, barriers) };
 }
 
@@ -95,14 +102,18 @@ function findLongestView(at: Spot, barriers: Barrier[]): number {
   return bestHeading;
 }
 
-function mostOpenSpot(corners: Spot[], plan: Plan): Spot {
+function mostOpenSpot(corners: Spot[], plan: Plan, barriers: Barrier[]): Spot {
+  const boxes = barriers.map((barrier) => barrierBox(barrier));
   let best = itemAt(corners, 0);
   let bestGap = -1;
   for (const spot of gridOver(corners)) {
     if (!isInside(spot, corners)) {
       continue;
     }
-    const gap = Math.min(...plan.walls.map((wall) => distanceToWall(spot, wall)));
+    const gap = Math.min(
+      ...plan.walls.map((wall) => distanceToWall(spot, wall)),
+      ...boxes.map((box) => distanceToBox(spot, box)),
+    );
     if (gap > bestGap) {
       best = spot;
       bestGap = gap;

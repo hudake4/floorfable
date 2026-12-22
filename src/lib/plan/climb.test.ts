@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { arriveAt, findDoorway, flightFrom, fly, lookFrom, TEST_HOMES } from "../../test/flights.ts";
+import { findDoorway, flightFrom, fly, lookFrom, TEST_HOMES } from "../../test/flights.ts";
 import { itemAt } from "../item-at.ts";
 import { samplePlan } from "../sample.ts";
 import { buildPlan } from "./build.ts";
+import { planArrival } from "./entrance.ts";
 import type { Flight } from "./flight.ts";
 import type { Plan } from "./model.ts";
 import type { Point } from "./path.ts";
-import { gapAlong, gapToWalls, WALL_GAP, wallBlocks } from "./wall-gaps.ts";
+import { surroundingsOf } from "./surroundings.ts";
+import { gapAlong, gapToBlocks, CAMERA_GAP, wallBlocks } from "./wall-gaps.ts";
 import type { Block } from "./wall-gaps.ts";
 import { pointOnWall } from "./walls.ts";
 
@@ -54,10 +56,11 @@ function closestWhileClimbing(flight: Flight, blocks: Block[]): number {
 
 function findCloseCalls(plan: Plan, starts: Point[]): Point[] {
   const blocks = wallBlocks(plan);
-  const arrival = arriveAt(plan);
+  const surroundings = surroundingsOf(plan, []);
+  const arrival = planArrival(surroundings);
   return starts.filter((start) => {
-    const room = Math.min(WALL_GAP, gapToWalls(start, blocks));
-    return room > 0 && closestWhileClimbing(flightFrom(plan, arrival, lookFrom(start)), blocks) <= room - 0.01;
+    const room = Math.min(CAMERA_GAP, gapToBlocks(start, blocks));
+    return room > 0 && closestWhileClimbing(flightFrom(surroundings, arrival, lookFrom(start)), blocks) <= room - 0.01;
   });
 }
 
@@ -71,7 +74,7 @@ describe("climbing out over the walls", () => {
 
     expect(itemAt(poses, 0).climbing).toBe(true);
     expect(itemAt(poses, -1).climbing).toBe(false);
-    expect(poses.every((pose) => gapToWalls(pose, wallBlocks(apartment)) > 0)).toBe(true);
+    expect(poses.every((pose) => gapToBlocks(pose, wallBlocks(apartment)) > 0)).toBe(true);
   });
 
   it.each(TEST_HOMES)("keeps its distance from walls, doors and windows wherever it starts in $name", ({ plan }) => {

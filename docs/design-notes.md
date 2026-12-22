@@ -126,17 +126,51 @@ Code comments aren't allowed in this repo. These are the reasons that names and 
 - **Whatever touches the floor counts most when edges are smoothed,** or the bright sky behind a far wall would show as a line along its foot. For the same reason the sharp picture has the last word on distance there, and the floor looks one dot further up.
 - **Low angles smear the room along the view far more than across it,** which makes a floor look polished and not frosted. No ray may end up under the floor.
 - **The reflection replaces the sheen from the picture of a made-up room,** which would otherwise be there twice. What a floor reflects it no longer shows of its own colour. Like varnish, it reflects little from straight above and much more at a low angle; `reflects` in `src/lib/materials.ts` is the most it ever does.
-- **From above, floors reflect only the walls.** There's no ceiling, and behind the home is the colour of the mat. You only look steeply down, where real floors reflect little, so the walls add a stronger glow and the floor keeps all of its own colour. The sky and ceilings appear bit by bit on the way in.
+- **From above, floors reflect only the walls and furniture.** There's no ceiling, and behind the home is the colour of the mat. You only look steeply down, where real floors reflect little, so the walls add a stronger glow and the floor keeps all of its own colour. The sky and ceilings appear bit by bit on the way in.
 - **The floors' shaders hold the room even when reflections are off** (`src/components/stage/reflections/room-in-floor.ts`). When you switch back, three.js reuses the shader it made before but gives it the values of the last one it made. Without the room in there, floors would show an old picture.
+
+## Placing furniture
+
+- **`furnish` only knows the plan.** It uses fixed rules and nothing random, so a plan always gives the same layout. Rows of pieces and places are scored, the best is tried first, and a piece that doesn't fit is left out.
+- **At angle 0 a piece looks down the page,** and positive angles turn it left. Its place is the middle of its base.
+- **Sizes in `catalog.ts` are the true sizes of the models.** `scripts/make-furniture.ts` makes the models to match and stops if one is off by more than 6 mm.
+- **"Tall" is 1 m, not the 90 cm of a window sill,** so a tap or the back of a chair may peep over it.
+- **Space to use a piece runs in front of it and beside its front half.** At a sink or stove it is slightly narrower than the piece, so the next row can start in line with it. Counters that meet in a corner may share theirs, as in any kitchen.
+- **A line-up of kitchen pieces without a fridge exists for walls with windows,** because a fridge is too tall for those.
+- **Beds and sofas prefer to face the bottom of the page.** The view from above opens there, where walls hide whatever has its back to you.
+- **A room's outline may follow the middle of its walls or their faces,** so `wall-faces.ts` looks for the face at a few depths.
+- **All four corners of a box can be inside an L-shaped room while the room's inner corner pokes into the box,** so `isBoxInside` checks the room's edges too.
+- **A wall that stops just short of another counts as a way through** (`ways-through.ts`), since those are read as passages or not at all. Past a corner it only counts if a wall carries on in the same line. Otherwise it's open floor.
+- **Only eight places are tried for each piece.** Checking that nothing gets cut off is the slow part. Right next to a place that failed, the same would happen again, so those are skipped.
+
+## Keeping every room in reach
+
+- **Furniture can't cut off part of a home if it never closes a ring** (`src/lib/plan/furniture/runs.ts`). Seen from the middle of a body, every wall and piece grows by the body's radius, and what's left between them is floor. Things too close together to walk between form one run. A new piece splits the floor just when it touches the same run in two separate places. This follows the edges of the shapes themselves, with a look every 2.5 cm, because squares would miss narrow or slanted passages.
+- **Three sets of runs are kept.** One lets people walk round outside. One counts the outdoors as a solid, so nobody has to leave the home to get to another room. The last does so with a little more room to pass, so a narrow gap never replaces an easier way.
+- **If it's too close to call whether two touches are one, they count as two,** so the piece is left out rather than a room shut off.
+- **Squares are only used to see that a piece doesn't fill a room.** A square counts as open when the straight step to the next one is clear too. Rooms too tight for squares keep every spot where someone can stand (`tight-spots.ts`).
+- **Pieces stay clear of both sides of a gap narrower than 50 cm,** so getting in and out stays as easy as it was.
+- **When furniture appears around someone, `stepAside` takes the shortest walk to clear floor,** never through a wall. Someone right beside a piece may stay, unless it has shut them in.
+
+## Drawing furniture
+
+- **The models are glTF saved as `.json`,** with the shapes inside as text. The check for comments refuses `.glb`, and this costs about 14 KB more to download.
+- **Colours sit on the corners of the models,** so all the furniture in a home is one shape with one material and takes one draw.
+- **Faces without any area are dropped.** They face nowhere, so a pixel of one has no colour that can be worked out, and the window glow then turns the whole picture black.
+- **Until the models arrive nothing is solid,** since there's nothing to see. A failed download is forgotten, so switching furniture off and on tries again.
+- **`Furniture` asks for new shadows when it appears and when it goes,** because nothing else would.
+- **It rises with the last of the walls,** so no piece stands higher than the wall behind it. It isn't drawn before that: pressed flat, a blanket and its mattress lie too close together to tell which is on top, and stripes show.
 
 ## Flying in
 
 - **Plans don't say which door is the front one,** so `src/lib/plan/front-doors.ts` ranks them. What lies on each side is measured, because walls are sometimes wrongly marked as outer or inner. Rooms may be traced along the walls' faces or their middles, so it looks a little way off first.
 - **Of two doors alike, the narrower wins, then the lower one on the page.** The wide one is often a patio door, and plans are usually drawn with the front at the bottom. A wide door into a space nobody named is most likely a garage's.
-- **The camera sees through anything closer than 15 cm** (`WALL_GAP`), so the path keeps that far from walls. A camera that starts closer mustn't get closer still.
+- **The camera sees through anything closer than 15 cm** (`CAMERA_GAP`), so the path keeps that far from walls and furniture. A camera that starts closer mustn't get closer still.
 - **The gap to a wall is searched along each move,** because checking points could miss a corner between them. Along a straight line the gap to a box only ever shrinks and then grows, so the search closes in on the smallest.
 - **Panes are far thinner than their walls** in `wallBlocks`, because the camera can be in the recess in front of one.
 - **The path never drops through where a ceiling would be.** Coming down inside another wing and out through its open door would.
+- **Furniture is avoided at its true height, even while it's hidden** (`src/lib/plan/surroundings.ts`). The path is then the same either way, and nothing lands on you when it appears. Barriers only matter to someone on their feet, so a wardrobe higher than your head has to count as a block too. With one in the way the camera comes down more steeply, at worst straight down.
+- **A camera that starts inside a piece or a wall just leaves it** (`blocksAround`). It can't avoid what it's already in, but it still avoids everything else.
 - **`planArrival` takes a step of no length** from the usual starting spot, which moves you clear of anything standing there.
 - **High up, the same distance looks shorter,** so the flight goes faster there and slower near the ground, which leaves time to see the door.
 - **Heading and pitch change separately,** which keeps the horizon level and can't flip the view. The view looks up at the door in good time, or most of what you'd see is the ground in front of it. With no door it looks at the floor until you're below the ceiling, so you never see it appear.

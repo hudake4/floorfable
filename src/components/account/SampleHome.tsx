@@ -15,7 +15,7 @@ export function SampleHome(): ReactNode {
   return (
     <aside className="auth-home">
       <div className="auth-model" aria-hidden="true">
-        <LazyStage plan={plan} mode={mode} units="ft" sun={null} onLeaveWalk={() => setMode("model")} />
+        <LazyStage plan={plan} mode={mode} units="ft" sun={null} furnished onLeaveWalk={() => setMode("model")} />
       </div>
       <Link href="/">Look around the sample home</Link>
     </aside>

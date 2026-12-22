@@ -4,11 +4,10 @@ import { findFrontDoors } from "./front-doors.ts";
 import type { FrontDoor } from "./front-doors.ts";
 import { isInside } from "./geometry.ts";
 import type { Spot } from "./geometry.ts";
-import type { Plan } from "./model.ts";
 import { away, headingOf } from "./path.ts";
+import type { Surroundings } from "./surroundings.ts";
 import { findStart, forward, isClear, step } from "./walk.ts";
 import type { Barrier } from "./walk.ts";
-import { wallBlocks } from "./wall-gaps.ts";
 
 type NoApproach = { approach: null; doorstep: number };
 export type Arrival = { at: Spot; heading: number; door: FrontDoor | null; inward: Spot } & (Approach | NoApproach);
@@ -23,8 +22,8 @@ const SMALL_TURNS = [0, 20, -20, 40, -40];
 const LARGE_TURNS = [65, -65, 90, -90];
 const WORTH_TURNING_FOR = 0.5;
 
-export function planArrival(plan: Plan, barriers: Barrier[]): Arrival {
-  const surroundings = { plan, blocks: wallBlocks(plan), barriers };
+export function planArrival(surroundings: Surroundings): Arrival {
+  const { plan, barriers } = surroundings;
   for (const door of findFrontDoors(plan)) {
     const at = findLanding(door, barriers);
     const approach = at && findApproach(door, at, surroundings);

@@ -69,6 +69,41 @@ jobs:
       - run: npm ci
       - run: npm test
 
+  catalog:
+    name: Catalog
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/catalog
+    services:
+      rustfs:
+        image: rustfs/rustfs@sha256:2b7ab5b97481d4670de29826b09999ec809ad94e1825cec39642023477742620
+        env:
+          RUSTFS_VOLUMES: /data
+          RUSTFS_ADDRESS: 0.0.0.0:9000
+          RUSTFS_ACCESS_KEY: catalog-test
+          RUSTFS_SECRET_KEY: catalog-test
+        ports:
+          - 127.0.0.1:9000:9000
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: services/catalog/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
+        env:
+          S3_TEST_ENDPOINT: http://127.0.0.1:9000
+          S3_TEST_ACCESS_KEY: catalog-test
+          S3_TEST_SECRET_KEY: catalog-test
+
   build:
     name: Build
     runs-on: ubuntu-latest

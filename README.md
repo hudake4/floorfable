@@ -62,12 +62,14 @@ The light is even by default. Switch on **Real sunlight** to see where the sun f
 
 The view has two quality levels, set under **Quality**:
 
-| | Corner shadows | Film-style colour | Glow around bright windows | Distance blur, from above only |
-| --- | --- | --- | --- | --- |
-| **High** | finer | yes | yes | yes |
-| **Low** | yes | yes | no | no |
+| | Corner shadows | Film-style colour | Floor reflections | Glow around bright windows | Distance blur, from above only |
+| --- | --- | --- | --- | --- | --- |
+| **High** | finer | yes | yes | yes | yes |
+| **Low** | yes | yes | no | no | no |
 
 The first visit starts on High, or on Low for touch screens and devices with two cores or 2 GB of memory. If frames then prove slow, below about 40 a second, it drops to Low until the page is reloaded. A level you pick yourself is remembered in the browser and never overruled.
+
+Tile reflects windows and walls more clearly than oak, concrete barely does, and paving not at all; `reflects` in `src/lib/materials.ts` sets how much. All floors share one extra drawing of the home per frame, however many rooms there are (`src/components/stage/reflections/room-reflection.ts`). From above, floors only reflect the walls, a little more strongly than real ones would. The sky counts as brighter in a floor than it's drawn, or windows would hardly stand out from white walls.
 
 `src/lib/quality.ts` holds these rules and `src/components/quality/use-quality.ts` the level in use; anything that should differ between levels calls `useQuality()`. `src/components/stage/effects/Effects.tsx` sets up the effects, which draw only when the view does. `three` stays below 0.188 because `postprocessing` needs it to.
 

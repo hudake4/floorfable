@@ -6,6 +6,7 @@ import { withKeys } from "../../lib/with-keys.ts";
 import { Ceilings } from "./Ceilings.tsx";
 import type { EntryRef } from "./entry.ts";
 import { Floor } from "./Floor.tsx";
+import { FloorReflections } from "./reflections/FloorReflections.tsx";
 import type { RiseRef } from "./rise.ts";
 import { useSurfaces } from "./use-surfaces.ts";
 import { Walls } from "./Walls.tsx";
@@ -23,6 +24,7 @@ function HomeModelView({ plan, walking, entry, rise }: HomeModelProps): ReactNod
       ))}
       {walking && <Ceilings rooms={plan.rooms} material={surfaces.ceiling} entry={entry} />}
       <Walls walls={plan.walls} material={surfaces.walls} rise={rise} />
+      <FloorReflections surfaces={surfaces} walking={walking} entry={entry} />
     </>
   );
 }

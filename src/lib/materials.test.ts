@@ -25,4 +25,25 @@ describe("SURFACES", () => {
 
     expect(variety).toMatchObject({ columns: meters / Number(width), rows: meters / Number(depth) });
   });
+
+  it("shines most on tile, then oak, barely on concrete, and never like a mirror", () => {
+    const { tile, oak, concrete } = SURFACES;
+
+    expect(tile.reflects).toBeGreaterThan(oak.reflects);
+    expect(oak.reflects).toBeGreaterThan(concrete.reflects * 3);
+    expect(concrete.reflects).toBeGreaterThan(0);
+    expect(tile.reflects).toBeLessThan(0.8);
+  });
+
+  it("blurs what rougher floors reflect more", () => {
+    const { tile, oak, concrete } = SURFACES;
+
+    expect(tile.roughness).toBeLessThan(oak.roughness);
+    expect(oak.roughness).toBeLessThan(concrete.roughness);
+  });
+
+  it("doesn't shine outdoors or on the walls", () => {
+    expect(SURFACES[floorFor("outdoor")].reflects).toBe(0);
+    expect(SURFACES.plaster.reflects).toBe(0);
+  });
 });

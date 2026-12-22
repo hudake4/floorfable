@@ -1,32 +1,34 @@
-/** Where one floor sits on a page, as fractions of the page's width and height. */
-export type Box = { left: number; top: number; right: number; bottom: number };
-/** Pages count from 0. */
-export type Floor = { name: string; page: number; box: Box };
+import { z } from "zod";
 
-/** Only this many pages of a document are searched, which keeps the price of a long one small. */
+const boxSchema = z.object({ left: z.number(), top: z.number(), right: z.number(), bottom: z.number() });
+const floorSchema = z.object({ name: z.string(), page: z.int(), box: boxSchema });
+
+export const floorsSchema = z.array(floorSchema);
+
+export type Box = z.infer<typeof boxSchema>;
+export type Floor = z.infer<typeof floorSchema>;
+
 export const MAX_PAGES = 12;
-
 const MARGIN = 0.015;
 
-/** Adds a little room around each floor, but never lets it run into a floor next to it. */
 export function addMargins(floors: Floor[]): Floor[] {
   return floors.map((floor) => {
-    const { left, top, right, bottom } = floor.box;
-    const wide = { left: left - MARGIN, top: top - MARGIN, right: right + MARGIN, bottom: bottom + MARGIN };
-    for (const { page, box } of floors) {
-      if (page !== floor.page || box === floor.box) continue;
-      if (box.top < bottom && box.bottom > top) {
-        if (box.left >= right) wide.right = Math.min(wide.right, (right + box.left) / 2);
-        if (box.right <= left) wide.left = Math.max(wide.left, (left + box.right) / 2);
-      }
-      if (box.left < right && box.right > left) {
-        if (box.top >= bottom) wide.bottom = Math.min(wide.bottom, (bottom + box.top) / 2);
-        if (box.bottom <= top) wide.top = Math.max(wide.top, (top + box.bottom) / 2);
-      }
-    }
-    return {
-      ...floor,
-      box: { left: Math.max(0, wide.left), top: Math.max(0, wide.top), right: Math.min(1, wide.right), bottom: Math.min(1, wide.bottom) },
-    };
+    const neighbours = floors.filter(({ page, box }) => page === floor.page && box !== floor.box).map(({ box }) => box);
+    return { ...floor, box: widen(floor.box, neighbours) };
   });
+}
+
+function widen(box: Box, neighbours: Box[]): Box {
+  const beside = neighbours.filter(({ top, bottom }) => top < box.bottom && bottom > box.top);
+  const inColumn = neighbours.filter(({ left, right }) => left < box.right && right > box.left);
+  const rightLimits = beside.filter(({ left }) => left >= box.right).map(({ left }) => (box.right + left) / 2);
+  const leftLimits = beside.filter(({ right }) => right <= box.left).map(({ right }) => (box.left + right) / 2);
+  const bottomLimits = inColumn.filter(({ top }) => top >= box.bottom).map(({ top }) => (box.bottom + top) / 2);
+  const topLimits = inColumn.filter(({ bottom }) => bottom <= box.top).map(({ bottom }) => (box.top + bottom) / 2);
+  return {
+    left: Math.max(0, box.left - MARGIN, ...leftLimits),
+    top: Math.max(0, box.top - MARGIN, ...topLimits),
+    right: Math.min(1, box.right + MARGIN, ...rightLimits),
+    bottom: Math.min(1, box.bottom + MARGIN, ...bottomLimits),
+  };
 }

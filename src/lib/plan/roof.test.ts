@@ -1,28 +1,37 @@
 import { describe, expect, it } from "vitest";
+
+import { itemAt } from "../item-at.ts";
 import { samplePlan } from "../sample.ts";
-import { buildPlan, type Plan } from "./build.ts";
+import { buildPlan } from "./build.ts";
+import { centroidOf } from "./geometry.ts";
+import type { Spot } from "./geometry.ts";
+import type { Plan } from "./model.ts";
 import { findRoof } from "./roof.ts";
 
 const plan = buildPlan(samplePlan);
-const covers = (p: Plan, x: number, z: number) => findRoof(p).some((s) => x >= s.x && x <= s.x + s.width && z >= s.z && z <= s.z + s.depth);
-const middle = (p: Plan, i: number) => {
-  const { corners } = p.rooms[i]!;
-  return [corners.reduce((sum, c) => sum + c.x, 0) / corners.length, corners.reduce((sum, c) => sum + c.z, 0) / corners.length] as const;
-};
+const otherRooms = plan.rooms.slice(1);
+
+const isCovered = (home: Plan, { x, z }: Spot) =>
+  findRoof(home).some((slab) => x >= slab.x && x <= slab.x + slab.width && z >= slab.z && z <= slab.z + slab.depth);
 
 describe("findRoof", () => {
   it("covers the home and nothing outside it", () => {
-    const area = findRoof(plan).reduce((sum, s) => sum + s.width * s.depth, 0);
+    const slabs = findRoof(plan);
+    const area = slabs.reduce((sum, { width, depth }) => sum + width * depth, 0);
+
     expect(area / (plan.width * plan.depth)).toBeGreaterThan(0.95);
-    for (const s of findRoof(plan)) {
-      expect(s.x).toBeGreaterThan(-plan.width / 2 - 0.1);
-      expect(s.x + s.width).toBeLessThan(plan.width / 2 + 0.1);
+
+    for (const { x, width } of slabs) {
+      expect(x).toBeGreaterThan(-plan.width / 2 - 0.1);
+      expect(x + width).toBeLessThan(plan.width / 2 + 0.1);
     }
   });
 
   it("covers a space no room was named for, but not an outdoor one", () => {
-    const [x, z] = middle(plan, 0);
-    expect(covers({ ...plan, rooms: plan.rooms.slice(1) }, x, z)).toBe(true);
-    expect(covers({ ...plan, rooms: plan.rooms.map((r, i) => (i === 0 ? { ...r, kind: "outdoor" as const } : r)) }, x, z)).toBe(false);
+    const room = itemAt(plan.rooms, 0);
+    const middle = centroidOf(room.corners);
+
+    expect(isCovered({ ...plan, rooms: otherRooms }, middle)).toBe(true);
+    expect(isCovered({ ...plan, rooms: [{ ...room, kind: "outdoor" }, ...otherRooms] }, middle)).toBe(false);
   });
 });

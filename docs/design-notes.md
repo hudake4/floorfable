@@ -1,0 +1,115 @@
+# Design notes
+
+Code comments aren't allowed in this repo. These are the reasons that names and types can't carry.
+
+## Reading a plan
+
+- **Pictures are resized before they are sent** (`src/server/image.ts`). Claude shrinks anything over 2576 pixels or 4784 tiles, which would shift every position it reports. Each 28 by 28 tile costs one token, so blank borders are cut off too. See [vision coordinates](https://platform.claude.com/docs/en/build-with-claude/vision-coordinates).
+- **PDF pages and pictures are drawn on the processor** (`willReadFrequently` and `isOffscreenCanvasSupported: false` in `src/components/studio/document.ts`). The graphics card can give slightly different bytes each time, and then an answer that was already paid for isn't recognised.
+- **PDFs are recognised by searching the first 1024 bytes,** because some have stray bytes before the marker.
+- **A picture of a single floor is read as it was uploaded,** not from a redrawn copy. If the search for floors fails on a picture, it is still read whole; that also reports what's wrong if Claude can't be reached.
+- **Saved readings are keyed by the settings, instructions, schema and picture,** so changing any of them asks Claude again.
+- **Uploads from other websites are refused** (`src/server/requests.ts`), because every answer costs money.
+
+## Talking to Claude
+
+- **Only the schema goes to the SDK, not the parser** (`src/server/claude.ts`). With the parser, the SDK throws on cut-off JSON before we can see why Claude stopped.
+- **One retry when `stop_reason` is `schema_enforcement_failed`.** Asking again usually works.
+- **Haiku has no fallback model** to hand a declined request to, so it is sent without one.
+- **The instructions are cached.** Requests within five minutes of each other share them at a discount.
+- **Prices** in `src/server/claude-cost.ts` are dollars per million tokens, from the [pricing page](https://platform.claude.com/docs/en/about-claude/pricing).
+
+## Building the model
+
+- **Positions** are metres on the floor: x runs right and z runs down the page.
+- **Walls within 3 degrees of square are squared up,** since they are almost always meant to be.
+- **The scale comes from the longest printed measurements.** Room sizes may run between wall faces or wall middles, and across a small room that difference is large.
+- **Walls traced in pieces are joined across an opening,** because otherwise the opening has no wall to sit in.
+- **Wall ends move only along their own line** when corners are closed, so walls stay straight.
+- **The roof covers everything the outside walls enclose,** not just the named rooms, which would leave holes over stairs and cupboards. It stops short of the outer faces, because an overhang would shade them like eaves the home may not have.
+- **Walking moves in hops of 5 cm,** so a slow frame can't carry anyone through a thin wall. When the starting view is chosen, a direction with nothing in the way for 15 m is skipped: it looks out through a doorway.
+
+## Sunlight
+
+- **The sun's position** uses the low-precision formulas of the Astronomical Almanac, good to about 0.01 degrees until 2050.
+- **The horizon is at -0.833 degrees,** because of the sun's size and the way air bends light.
+- **A day's clock offset is worked out twice.** The first pass can land on the wrong side of a clock change; the second can't.
+- **The first city listed for a time zone** in `src/lib/places.ts` is the one guessed for a computer set to that zone.
+- **Shared locations are rounded to a tenth of a degree.** That moves the sun by nothing you could see and doesn't pin down a home.
+- **Clock formatters are kept** (`src/lib/sun.ts`). Making one is slow, and playing the day needs several for every frame.
+
+## Drawing the home
+
+- **Frames are only drawn when something changes.** Anything that starts a movement calls `invalidate()` to ask for the first one, and `Walker` asks for the next while a key is held.
+- **The first step after standing still counts as one ordinary frame.** The time since the last frame covers the whole pause and would make you jump. Taking no step would lose a quick tap.
+- **Shadows are only redrawn when `Sunlight` renders or while the walls rise.** They depend on the sun and the home, not on where you look from, and drawing them for every frame of a walk doubled its cost.
+- **The browser can take the graphics card away,** for example during sleep. Nothing else asks for a frame or for shadows once it's back, so `useContextRestored` does.
+- **All solid walls are one shape** (`src/components/stage/wall-geometry.ts`). As separate blocks with a material per side they took hundreds of draws. Corners 8 to 11 of a three.js box are its top side.
+- **Two extra lamps shade walls by the way they face,** and cast no shadows. Without them the corners between white walls can't be seen.
+- **The roof casts a shadow though it isn't drawn,** so the sun only gets in through openings.
+- **Window panes stay separate,** so the ones further away are drawn first and show through the nearer ones.
+
+## Raising the walls
+
+- **Only the drawing changes.** The plan always has full-height walls, so walking and sunlight are worked out as usual.
+- **A wall has one place in the wave,** taken from its middle. All of it rises together, so its doors and windows keep their proportions.
+- **Flat walls are drawn 2.5 cm high,** so they lie on the floor like the lines of a drawing, and the plan stays flat for a moment so it can be recognised.
+- **The clock starts with the first frame drawn,** not when React sets up the view, and that frame is always flat. A stall counts for no more than a tenth of a second, so it can't use up the animation.
+- **Every corner's height is scaled in the shader** (`src/components/stage/rising-walls.ts`). Only heights change, so sides stay upright, tops stay flat and the way they face stays right. Sides carry their height as their texture position, so that shrinks with them or the texture would stretch.
+- **The shader's name is set by hand.** Three.js tells shaders apart by the text of `onBeforeCompile`, which would be the same whatever the material did before.
+- **A wall shape and what raises it are made together,** because React may run a memo twice and keep either result.
+- **The unseen roof rests on the lowest wall.** Any higher and the sun would get in under it, or it would shade the flat plan from the air.
+- **Room names are see-through while the walls rise,** not hidden, so screen readers can still read them out. They fade in but never out.
+
+## Materials
+
+- **Every material starts with single-dot pictures.** Swapping one picture for another needs no new shader, so nothing is recompiled when the real ones arrive.
+- **The dot has the true picture's scale.** The shader places the bumps by the colour picture's scale, so bumps that arrive first, or alone, would otherwise show at the wrong size.
+- **Pictures are tinted to the plain colour** using the average that `scripts/make-materials.ts` prints, so the home keeps its brightness when they arrive.
+- **Walls are tinted white,** because their corners carry their own colours. The plain colour of `plaster` only sets the ceilings.
+- **Failed downloads are forgotten,** so the next home tries again. Until then the plain colours or the even light stay.
+- **Pictures are unpacked before they are used,** off the main thread, so their first frame isn't held up.
+- **Texture positions are in metres,** from each corner's place in the home and not from its block. Boards are the same width in every room and run on through doorways, and plaster runs unbroken around doors and windows.
+- **The shader hides that a picture repeats** (`src/components/stage/surface-shader.ts`). Boards and tiles are swapped by whole pieces, which leaves the joints where they are. Concrete fades between random parts of the picture.
+- **The shader takes its slopes from the unbroken position.** The jump from one board to the next would otherwise pick a tiny version of the picture and draw a line.
+- **What varies is set with defines,** which three.js uses to tell shaders apart, so materials that need different code never share one.
+- **The picture of a room and the sky share the light** (`src/components/stage/room-light.ts`). Together they're as bright as the sky alone, so the picture never lights up a night or washes out the sun. The picture's light averages 1 from every direction, and a surface gathers pi times that. Its share is scaled by the sky's tone, because a dark blue sky gives less light than a white one of the same strength.
+- **Scans are shifted so every board and tile starts at the edge** (`scripts/materials/surface.ts`), which lets the shader deal them out one by one. The joints are in pixels of the 2048-pixel original. The tile's contrast is softened, because weathered stone looks patchy as a clean indoor tile.
+- **Rows near the top and bottom of the room's picture count for less,** because they cover less of the room.
+- **An `.hdr` pixel is three colours sharing one exponent.** Its rows are packed by turning a run of equal bytes into a count and one byte.
+
+## Flying in
+
+- **Plans don't say which door is the front one,** so `src/lib/plan/front-doors.ts` ranks them. What lies on each side is measured, because walls are sometimes wrongly marked as outer or inner. Rooms may be traced along the walls' faces or their middles, so it looks a little way off first.
+- **Of two doors alike, the narrower wins, then the lower one on the page.** The wide one is often a patio door, and plans are usually drawn with the front at the bottom. A wide door into a space nobody named is most likely a garage's.
+- **The camera sees through anything closer than 15 cm** (`WALL_GAP`), so the path keeps that far from walls. A camera that starts closer mustn't get closer still.
+- **The gap to a wall is searched along each move,** because checking points could miss a corner between them. Along a straight line the gap to a box only ever shrinks and then grows, so the search closes in on the smallest.
+- **Panes are far thinner than their walls** in `wallBlocks`, because the camera can be in the recess in front of one.
+- **The path never drops through where a ceiling would be.** Coming down inside another wing and out through its open door would.
+- **`planArrival` takes a step of no length** from the usual starting spot, which moves you clear of anything standing there.
+- **High up, the same distance looks shorter,** so the flight goes faster there and slower near the ground, which leaves time to see the door.
+- **Heading and pitch change separately,** which keeps the horizon level and can't flip the view. The view looks up at the door in good time, or most of what you'd see is the ground in front of it. With no door it looks at the floor until you're below the ceiling, so you never see it appear.
+- **Ceilings are one-sided,** so from above you look and fly straight through them. They're hidden while the camera climbs out of a room, where they would be in the way.
+- **Zooming in or panning can leave the camera among the walls,** so `src/lib/plan/climb.ts` gets it out over them first. It steps aside from door and window tops, and where it's too tight to climb with room to spare it takes the first way that touches nothing.
+- **How far in you are is kept outside React** (`src/components/stage/entry.ts`), because it changes every frame. `Walker` moves the camera before anything that depends on where it is.
+- **The first frame of a flight counts as one ordinary frame,** because the time since the last one covers the whole pause before you set off.
+- **The even light changes gradually on the way in,** so nothing jumps when you set off.
+- **The hint about skipping is hidden for reduced motion,** because there's no flight to skip.
+
+## Lighting effects
+
+- **`Effects` takes over the film curve and smooth edges from the renderer,** which is why the canvas is flat and has no antialiasing of its own.
+- **Only the first of the two buffers is smoothed.** The home is always drawn into that one. The second passes finished pictures along, and smoothing it too would waste about a sixth of every frame.
+- **Glass clears the picture's opacity,** which nothing else uses. A white wall can be brighter than the sky outside, so brightness alone can't pick out the windows. Only what's seen through that mark may glow, and `FilmColor` sets the opacity back so the page can't show through.
+- **Glass writes no depth,** so corner shadows and the distance blur work on what's behind it and the panes never look smudged. That also means `N8AO` has no see-through things to correct for, and correcting anyway would draw the scene twice more.
+- **Nothing is drawn as far off as the sky,** so a depth of exactly 1 means sky. The limits for everything else start above a white wall in even light.
+- **The glow and the amount of blur are worked out at half size,** because they end up blurred or barely show.
+- **The distance blur is only for the view from above.** While walking it would blur the things people want to see. It follows the camera, so the whole home stays sharp at any zoom. The home stands on the origin.
+- **The blur takes the least of a few neighbours,** which keeps the home's own edges out of it, and things in focus don't smear onto what's around them.
+- **`FilmColor` works on brightness as the eye sees it,** not as light adds up.
+- **Skies and backgrounds are brightened first** (`src/components/stage/effects/before-film.ts`). The film curve changes every colour, so one meant to look a certain way is run through the curve backwards. Three.js divides by 0.6 before its curve. The test reads the numbers from three.js's own shader, so an upgrade can't drift from ours.
+- **The mat's cloth is lighter than the mat's colour,** because the lighting deepens dark colours. In even light it comes out right.
+- **The mat's lines are faint** so distant ones don't shimmer, write no depth so they catch no corner shadows, and are drawn before the glass so it covers them.
+- **The quality is kept outside React** (`src/components/quality/use-quality.ts`), so the page and the 3D view, which React draws separately, always agree. The server can't know the device, so it answers High.
+- **Only a frame that came right after another is timed.** A gap usually means nothing moved. If nothing is drawn for two screen refreshes, the view has gone quiet and the next frame doesn't count.
+- **Quality is judged on 40 frames,** enough that a few slow ones after loading can't tip it. Frames over 25 ms, below 40 a second, make turning and walking look jerky.

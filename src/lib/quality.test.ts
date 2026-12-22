@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
+
 import { FRAMES_TO_JUDGE, isTooSlow, pickQuality, readChoice } from "./quality.ts";
 
 const laptop = { touch: false, cores: 8, memory: 8 };
 const phone = { touch: true, cores: 8, memory: 8 };
-const frames = (time: number, count = FRAMES_TO_JUDGE) => new Array<number>(count).fill(time);
+const frames = (time: number, count = FRAMES_TO_JUDGE) => Array.from({ length: count }, () => time);
 
 describe("pickQuality", () => {
   it("guesses from the device on a first visit", () => {
@@ -31,7 +32,10 @@ describe("readChoice", () => {
   it("accepts only the two qualities", () => {
     expect(readChoice("high")).toBe("high");
     expect(readChoice("low")).toBe("low");
-    for (const junk of [null, "", "HIGH", "medium", '{"quality":"high"}']) expect(readChoice(junk)).toBeNull();
+
+    for (const junk of [null, "", "HIGH", "medium", '{"quality":"high"}']) {
+      expect(readChoice(junk)).toBeNull();
+    }
   });
 });
 
@@ -43,7 +47,10 @@ describe("isTooSlow", () => {
   });
 
   it("is happy with ordinary screens", () => {
-    for (const rate of [144, 120, 60, 50]) expect(isTooSlow(frames(1000 / rate))).toBe(false);
+    for (const rate of [144, 120, 60, 50]) {
+      expect(isTooSlow(frames(1000 / rate))).toBe(false);
+    }
+
     expect(isTooSlow(frames(1000 / 30))).toBe(true);
   });
 

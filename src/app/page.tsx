@@ -1,5 +1,7 @@
-import { Studio } from "../components/Studio.tsx";
+import type { ReactNode } from "react";
 
-export default function Page() {
+import { Studio } from "../components/studio/Studio.tsx";
+
+export default function Page(): ReactNode {
   return <Studio />;
 }

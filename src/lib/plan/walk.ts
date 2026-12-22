@@ -1,125 +1,142 @@
-import { clamp, distance, distanceToWall, isInside, pointOnWall, wallPieces, type Plan, type Spot } from "./build.ts";
+import { itemAt } from "../item-at.ts";
+import { boundsOf, clamp, distance, isInside } from "./geometry.ts";
+import type { Segment, Spot } from "./geometry.ts";
+import type { Plan } from "./model.ts";
+import { distanceToWall, pointOnWall, wallPieces } from "./walls.ts";
 
-/** Everything needed to stop someone walking through walls. */
-export type Barrier = { start: Spot; end: Spot; length: number; halfThickness: number };
+export type Barrier = Segment & { length: number; halfThickness: number };
 
 export const BODY_RADIUS = 0.18;
 export const EYE_HEIGHT = 1.6;
 export const HEAD_HEIGHT = 1.8;
+const LONGEST_HOP = 0.05;
+const PASSES_PER_HOP = 3;
+const HEADINGS = 24;
+const GRID_STEPS = 20;
+const LOOK_STEP = 0.2;
+const LOOK_LIMIT = 15;
 
 export function findBarriers(plan: Plan): Barrier[] {
   return plan.walls.flatMap((wall) =>
     wallPieces(wall)
-      .filter((p) => p.bottom < HEAD_HEIGHT)
-      .map((p) => ({
-        start: pointOnWall(wall, p.from),
-        end: pointOnWall(wall, p.to),
-        length: p.to - p.from,
+      .filter(({ bottom }) => bottom < HEAD_HEIGHT)
+      .map(({ from, to }) => ({
+        start: pointOnWall(wall, from),
+        end: pointOnWall(wall, to),
+        length: to - from,
         halfThickness: wall.thickness / 2,
       })),
   );
 }
 
-/** Moves a person, sliding along any wall they hit. */
 export function step(from: Spot, move: Spot, barriers: Barrier[]): Spot {
-  // Short hops, so a slow frame can't carry anyone through a thin wall.
-  const hops = Math.max(1, Math.ceil(Math.hypot(move.x, move.z) / 0.05));
+  const hops = Math.max(1, Math.ceil(Math.hypot(move.x, move.z) / LONGEST_HOP));
   let at = from;
-  for (let i = 0; i < hops; i++) {
-    at = { x: at.x + move.x / hops, z: at.z + move.z / hops };
-    for (let pass = 0; pass < 3; pass++) {
-      for (const b of barriers) at = pushOut(at, b);
-    }
+  for (let hop = 0; hop < hops; hop++) {
+    at = settle({ x: at.x + move.x / hops, z: at.z + move.z / hops }, barriers);
   }
   return at;
 }
 
-function pushOut(p: Spot, b: Barrier): Spot {
-  const ux = (b.end.x - b.start.x) / b.length;
-  const uz = (b.end.z - b.start.z) / b.length;
-  const along = (p.x - b.start.x) * ux + (p.z - b.start.z) * uz;
-  const across = -(p.x - b.start.x) * uz + (p.z - b.start.z) * ux;
-  const nearAlong = clamp(along, 0, b.length);
-  const nearAcross = clamp(across, -b.halfThickness, b.halfThickness);
-  const dAlong = along - nearAlong;
-  const dAcross = across - nearAcross;
-  const gap = Math.hypot(dAlong, dAcross);
-  if (gap >= BODY_RADIUS) return p;
-
-  let nextAlong = along;
-  let nextAcross = across;
-  if (gap > 0) {
-    nextAlong = nearAlong + (dAlong / gap) * BODY_RADIUS;
-    nextAcross = nearAcross + (dAcross / gap) * BODY_RADIUS;
-  } else {
-    nextAcross = (across < 0 ? -1 : 1) * (b.halfThickness + BODY_RADIUS);
+function settle(spot: Spot, barriers: Barrier[]): Spot {
+  let settled = spot;
+  for (let pass = 0; pass < PASSES_PER_HOP; pass++) {
+    for (const barrier of barriers) {
+      settled = pushOut(settled, barrier);
+    }
   }
+  return settled;
+}
+
+function pushOut(spot: Spot, barrier: Barrier): Spot {
+  const { start, end, length, halfThickness } = barrier;
+  const unit = { x: (end.x - start.x) / length, z: (end.z - start.z) / length };
+  const along = (spot.x - start.x) * unit.x + (spot.z - start.z) * unit.z;
+  const across = -(spot.x - start.x) * unit.z + (spot.z - start.z) * unit.x;
+  const nearAlong = clamp(along, 0, length);
+  const nearAcross = clamp(across, -halfThickness, halfThickness);
+  const gap = Math.hypot(along - nearAlong, across - nearAcross);
+  if (gap >= BODY_RADIUS) {
+    return spot;
+  }
+
+  const outward =
+    gap > 0
+      ? {
+          along: nearAlong + ((along - nearAlong) / gap) * BODY_RADIUS,
+          across: nearAcross + ((across - nearAcross) / gap) * BODY_RADIUS,
+        }
+      : { along, across: (across < 0 ? -1 : 1) * (halfThickness + BODY_RADIUS) };
   return {
-    x: b.start.x + ux * nextAlong - uz * nextAcross,
-    z: b.start.z + uz * nextAlong + ux * nextAcross,
+    x: start.x + unit.x * outward.along - unit.z * outward.across,
+    z: start.z + unit.z * outward.along + unit.x * outward.across,
   };
 }
 
-/** The most open spot in the largest room, facing the longest clear view. */
 export function findStart(plan: Plan, barriers: Barrier[]): { at: Spot; heading: number } {
-  const room = plan.rooms.filter((r) => r.kind !== "outdoor").sort((a, b) => b.area - a.area)[0];
-  const at = room ? mostOpenSpot(room.corners, plan) : { x: 0, z: 0 };
+  const [largestRoom] = plan.rooms
+    .filter(({ kind }) => kind !== "outdoor")
+    .toSorted((first, second) => second.area - first.area);
+  const at = largestRoom ? mostOpenSpot(largestRoom.corners, plan) : { x: 0, z: 0 };
+  return { at, heading: findLongestView(at, barriers) };
+}
 
-  let heading = 0;
+function findLongestView(at: Spot, barriers: Barrier[]): number {
+  let bestHeading = 0;
   let longest = -1;
-  for (let i = 0; i < 24; i++) {
-    const angle = (i / 24) * Math.PI * 2;
-    const reach = clearDistance(at, angle, barriers);
+  for (let turn = 0; turn < HEADINGS; turn++) {
+    const heading = (turn / HEADINGS) * Math.PI * 2;
+    const reach = clearDistance(at, heading, barriers);
     if (reach > longest) {
       longest = reach;
-      heading = angle;
+      bestHeading = heading;
     }
   }
-  return { at, heading };
+  return bestHeading;
 }
 
 function mostOpenSpot(corners: Spot[], plan: Plan): Spot {
-  const xs = corners.map((c) => c.x);
-  const zs = corners.map((c) => c.z);
-  const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
-  let best = corners[0]!;
+  let best = itemAt(corners, 0);
   let bestGap = -1;
-  for (let i = 1; i < 20; i++) {
-    for (let j = 1; j < 20; j++) {
-      const p = { x: left + ((right - left) * i) / 20, z: top + ((bottom - top) * j) / 20 };
-      if (!isInside(p, corners)) continue;
-      const gap = Math.min(...plan.walls.map((w) => distanceToWall(p, w)));
-      if (gap > bestGap) {
-        best = p;
-        bestGap = gap;
-      }
+  for (const spot of gridOver(corners)) {
+    if (!isInside(spot, corners)) {
+      continue;
+    }
+    const gap = Math.min(...plan.walls.map((wall) => distanceToWall(spot, wall)));
+    if (gap > bestGap) {
+      best = spot;
+      bestGap = gap;
     }
   }
   return best;
 }
 
-/** Heading 0 looks up the page (towards -z); positive headings turn left. */
+function gridOver(corners: Spot[]): Spot[] {
+  const { left, right, top, bottom } = boundsOf(corners);
+  const steps = Array.from({ length: GRID_STEPS - 1 }, (_, index) => index + 1);
+  return steps.flatMap((across) =>
+    steps.map((down) => ({
+      x: left + ((right - left) * across) / GRID_STEPS,
+      z: top + ((bottom - top) * down) / GRID_STEPS,
+    })),
+  );
+}
+
+export function isClear(spot: Spot, barriers: Barrier[]): boolean {
+  return barriers.every((barrier) => pushOut(spot, barrier) === spot);
+}
+
 export function forward(heading: number): Spot {
   return { x: -Math.sin(heading), z: -Math.cos(heading) };
 }
 
 function clearDistance(from: Spot, heading: number, barriers: Barrier[]): number {
-  const dir = forward(heading);
-  for (let d = 0.2; d < 15; d += 0.2) {
-    const p = { x: from.x + dir.x * d, z: from.z + dir.z * d };
-    if (distance(p, pushAll(p, barriers)) > 0) return d;
+  const direction = forward(heading);
+  for (let reach = LOOK_STEP; reach < LOOK_LIMIT; reach += LOOK_STEP) {
+    const spot = { x: from.x + direction.x * reach, z: from.z + direction.z * reach };
+    if (barriers.some((barrier) => distance(spot, pushOut(spot, barrier)) > 0)) {
+      return reach;
+    }
   }
-  // Nothing in the way for 15 m means looking out through a doorway, not across a room.
   return 0;
-}
-
-/** True if a person can stand here without touching anything. */
-export const isClear = (p: Spot, barriers: Barrier[]) => pushAll(p, barriers) === p;
-
-function pushAll(p: Spot, barriers: Barrier[]): Spot {
-  for (const b of barriers) {
-    const moved = pushOut(p, b);
-    if (moved !== p) return moved;
-  }
-  return p;
 }

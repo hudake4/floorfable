@@ -1,6 +1,6 @@
+import { itemAt } from "./item-at.ts";
 import type { Place } from "./sun.ts";
 
-// The first city listed for a time zone is the one guessed for a computer set to that zone.
 export const US_CITIES: Place[] = [
   { name: "New York, New York", latitude: 40.71, longitude: -74.01, zone: "America/New_York" },
   { name: "Chicago, Illinois", latitude: 41.88, longitude: -87.63, zone: "America/Chicago" },
@@ -124,8 +124,7 @@ export const WORLD_CITIES: Place[] = [
   { name: "Auckland, New Zealand", latitude: -36.85, longitude: 174.76, zone: "Pacific/Auckland" },
 ];
 
-/** A starting point only: a time zone can be over a thousand miles wide. */
 export function guessPlace(zone: string): Place {
   const all = [...US_CITIES, ...WORLD_CITIES];
-  return all.find((p) => p.zone === zone) ?? all[0]!;
+  return all.find((place) => place.zone === zone) ?? itemAt(all, 0);
 }

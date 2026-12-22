@@ -25,12 +25,12 @@ To use a key, copy `.env.example` to `.env.local` and paste the key there. Never
 
 ## How it works
 
-1. `src/lib/document.ts` opens the file in the browser and draws its pages. A PDF itself never leaves the browser, only pictures of its first 12 pages.
-2. `src/lib/find-floors.ts` asks Claude where each complete floor is, leaving out photos and optional extras. With more than one, you pick a floor.
-3. `src/lib/image.ts` turns the picture of that floor the right way up, cuts off blank borders and resizes it, so the positions Claude reports match its pixels.
-4. `src/lib/read-plan.ts` sends it to Claude, which returns walls, doors, windows, rooms and printed measurements in the compact format set by `src/lib/plan/schema.ts`.
+1. `src/components/studio/document.ts` opens the file in the browser and draws its pages. A PDF itself never leaves the browser, only pictures of its first 12 pages.
+2. `src/server/find-floors.ts` asks Claude where each complete floor is, leaving out photos and optional extras. With more than one, you pick a floor.
+3. `src/server/image.ts` turns the picture of that floor the right way up, cuts off blank borders and resizes it, so the positions Claude reports match its pixels.
+4. `src/server/read-plan.ts` sends it to Claude, which returns walls, doors, windows, rooms and printed measurements in the compact format set by `src/server/reply.ts`.
 5. `src/lib/plan/build.ts` works out the real-world scale, squares up the walls, closes the corners and cuts the openings.
-6. `src/components/Stage.tsx` draws the result. `src/lib/plan/walk.ts` stops you walking through walls.
+6. `src/components/stage/Stage.tsx` draws the result. `src/lib/plan/walk.ts` stops you walking through walls.
 
 ## Materials
 
@@ -50,7 +50,7 @@ A home opens as a flat plan, and its walls rise in a wave from left to right ove
 
 **Walk through** flies you down from above and in through the front door, which takes about three seconds. A drag, a tap or any walking key skips to the end, and Esc takes you back above. If your system asks for reduced motion, you start at eye level straight away.
 
-Plans don't say which door is the front one, so `src/lib/plan/entrance.ts` works it out: a door from outside into a hallway if there is one, then a living room, then any other room. It never picks a garage door, and uses a door off a patio or balcony only if there's no other. If no door will do, or the way in is blocked, you come down from above into the largest room. `src/lib/plan/flight.ts` plans a path that stays clear of the walls.
+Plans don't say which door is the front one, so `src/lib/plan/front-doors.ts` works it out: a door from outside into a hallway if there is one, then a living room, then any other room. It never picks a garage door, and uses a door off a patio or balcony only if there's no other. If no door will do, or the way in is blocked, you come down from above into the largest room. `src/lib/plan/flight.ts` plans a path that stays clear of the walls.
 
 ## Sunlight
 
@@ -69,7 +69,7 @@ The view has two quality levels, set under **Quality**:
 
 The first visit starts on High, or on Low for touch screens and devices with two cores or 2 GB of memory. If frames then prove slow, below about 40 a second, it drops to Low until the page is reloaded. A level you pick yourself is remembered in the browser and never overruled.
 
-`src/lib/quality.ts` holds these rules and `src/lib/use-quality.ts` the level in use; anything that should differ between levels calls `useQuality()`. `src/components/Effects.tsx` sets up the effects, which draw only when the view does. `three` stays below 0.188 because `postprocessing` needs it to.
+`src/lib/quality.ts` holds these rules and `src/components/quality/use-quality.ts` the level in use; anything that should differ between levels calls `useQuality()`. `src/components/stage/effects/Effects.tsx` sets up the effects, which draw only when the view does. `three` stays below 0.188 because `postprocessing` needs it to.
 
 Reloading the page goes back to the sample. Readings are kept in `.cache/readings`, so uploading the same picture again is instant and free. Delete that folder to clear them.
 
@@ -100,11 +100,21 @@ Prices include the caching discount; a one-off reading costs up to half a cent m
 
 ```bash
 npm test                # needs no key and costs nothing
+npm run lint            # code rules, the ban on comments, and formatting
+npm run lint:fix        # fixes what can be fixed automatically
 npm run typecheck
 npm run eval            # Claude reads five plans with known answers; billed, about 7 to 10 cents
 ```
 
-Run `eval` after changing the prompt, the model or the format. It stops starting new readings at 50 cents unless you pass `--max-usd`. The options are listed at the top of `scripts/eval/run.ts`.
+Run `eval` after changing the prompt, the model or the format. It stops starting new readings at 50 cents unless you pass `--max-usd`:
+
+```bash
+npm run eval -- --models claude-opus-5-6,claude-sonnet-5-6 --efforts low,medium --trials 2
+npm run eval -- --cases photo,office --tiles 2400
+npm run eval -- --draw   # saves the test pictures without calling Claude
+```
+
+Lint and typecheck also run on every pull request. The rules are in `.oxlintrc.json` and summed up in [AGENTS.md](AGENTS.md). Code comments aren't allowed, so the reasons behind surprising code are in [docs/design-notes.md](docs/design-notes.md).
 
 ## What's next
 

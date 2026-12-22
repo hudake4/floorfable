@@ -1,17 +1,45 @@
 import { describe, expect, it } from "vitest";
+
+import { itemAt } from "../item-at.ts";
 import { samplePlan } from "../sample.ts";
-import { buildPlan, isInside, type Spot } from "./build.ts";
+import { buildPlan } from "./build.ts";
+import { isInside } from "./geometry.ts";
+import type { Spot } from "./geometry.ts";
 import { findBarriers, findStart, step } from "./walk.ts";
+
+const METERS_PER_FOOT = 0.3048;
+const STRIDE = 0.2;
+const STRIDES: Spot[] = [
+  { x: STRIDE, z: 0 },
+  { x: -STRIDE, z: 0 },
+  { x: 0, z: STRIDE },
+  { x: 0, z: -STRIDE },
+];
 
 const plan = buildPlan(samplePlan);
 const barriers = findBarriers(plan);
-const FOOT = 0.3048;
-/** Feet from the sample's top left corner, to metres from its centre. */
-const at = (x: number, y: number): Spot => ({ x: (x - 20) * FOOT, z: (y - 14) * FOOT });
+
+const at = (x: number, y: number): Spot => ({ x: (x - 20) * METERS_PER_FOOT, z: (y - 14) * METERS_PER_FOOT });
+const keyOf = ({ x, z }: Spot) => `${Math.round(x / STRIDE)},${Math.round(z / STRIDE)}`;
+const isIndoors = ({ x, z }: Spot) => Math.abs(x) < plan.width / 2 && Math.abs(z) < plan.depth / 2;
+
+function exploreFrom(start: Spot): Spot[] {
+  const seen = new Map([[keyOf(start), start]]);
+  for (const spot of seen.values()) {
+    for (const next of STRIDES.map((stride) => step(spot, stride, barriers))) {
+      if (isIndoors(next) && !seen.has(keyOf(next))) {
+        seen.set(keyOf(next), next);
+      }
+    }
+  }
+  return [...seen.values()];
+}
 
 describe("walking", () => {
   it("starts inside the largest room", () => {
-    const largest = plan.rooms.reduce((a, b) => (b.area > a.area ? b : a));
+    const byArea = plan.rooms.toSorted((first, second) => second.area - first.area);
+    const largest = itemAt(byArea, 0);
+
     expect(isInside(findStart(plan, barriers).at, largest.corners)).toBe(true);
   });
 
@@ -28,23 +56,15 @@ describe("walking", () => {
   it("slides along a wall instead of sticking to it", () => {
     const from = at(4, 14);
     const moved = step(from, { x: 1, z: -2 }, barriers);
+
     expect(moved.x - from.x).toBeCloseTo(1, 1);
     expect(moved.z).toBeGreaterThan(at(0, 12).z);
   });
 
   it("can reach every room on foot", () => {
-    const size = 0.2;
-    const key = (p: Spot) => `${Math.round(p.x / size)},${Math.round(p.z / size)}`;
-    const { at: first } = findStart(plan, barriers);
-    const seen = new Map([[key(first), first]]);
-    for (const p of seen.values()) {
-      for (const move of [{ x: size, z: 0 }, { x: -size, z: 0 }, { x: 0, z: size }, { x: 0, z: -size }]) {
-        const next = step(p, move, barriers);
-        const indoors = Math.abs(next.x) < plan.width / 2 && Math.abs(next.z) < plan.depth / 2;
-        if (indoors && !seen.has(key(next))) seen.set(key(next), next);
-      }
-    }
-    const reached = plan.rooms.filter((r) => [...seen.values()].some((p) => isInside(p, r.corners)));
-    expect(reached.map((r) => r.name)).toEqual(plan.rooms.map((r) => r.name));
+    const reachable = exploreFrom(findStart(plan, barriers).at);
+    const reached = plan.rooms.filter(({ corners }) => reachable.some((spot) => isInside(spot, corners)));
+
+    expect(reached.map(({ name }) => name)).toStrictEqual(plan.rooms.map(({ name }) => name));
   });
 });

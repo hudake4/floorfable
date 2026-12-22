@@ -1,78 +1,159 @@
-import { distanceToWall, isInside, type Plan } from "./build.ts";
+import { boundsOf, isInside } from "./geometry.ts";
+import type { Spot } from "./geometry.ts";
+import type { Plan, Room, Wall } from "./model.ts";
+import { distanceToWall } from "./walls.ts";
 
 export type Slab = { x: number; z: number; width: number; depth: number };
 
+type Grid = { left: number; top: number; columns: number; rows: number };
+type Cell = { column: number; row: number };
+type IsCovered = (cell: Cell) => boolean;
+
 const CELL = 0.1;
+const PADDING_CELLS = 5;
 
-/**
- * The area under the roof, as rectangles. Rooms alone would leave holes over stairs and
- * cupboards nobody named, so this takes everything the outside walls enclose.
- */
 export function findRoof(plan: Plan): Slab[] {
-  const spots = plan.walls.flatMap((w) => [w.start, w.end]);
-  const left = Math.min(...spots.map((s) => s.x)) - CELL * 5;
-  const top = Math.min(...spots.map((s) => s.z)) - CELL * 5;
-  const columns = Math.ceil((Math.max(...spots.map((s) => s.x)) - left) / CELL) + 5;
-  const rows = Math.ceil((Math.max(...spots.map((s) => s.z)) - top) / CELL) + 5;
-  const center = (column: number, row: number) => ({ x: left + (column + 0.5) * CELL, z: top + (row + 0.5) * CELL });
+  const grid = makeGrid(plan);
+  const outside = floodFromCorner(grid, markWalls(grid, plan.walls));
+  const outdoorRooms = plan.rooms.filter(({ kind }) => kind === "outdoor");
+  const indoorRooms = plan.rooms.filter(({ kind }) => kind !== "outdoor");
+  return mergeIntoSlabs(grid, (cell) => {
+    const center = centerOf(grid, cell);
+    if (isInAnyRoom(center, outdoorRooms)) {
+      return false;
+    }
+    return isInAnyRoom(center, indoorRooms) || isWellInside(grid, outside, cell);
+  });
+}
 
-  // Doors and windows count as wall here, so only gaps in the reading itself let the outside in.
-  const solid = new Uint8Array(columns * rows);
-  for (const wall of plan.walls) {
+function makeGrid(plan: Plan): Grid {
+  const bounds = boundsOf(plan.walls.flatMap(({ start, end }) => [start, end]));
+  const left = bounds.left - CELL * PADDING_CELLS;
+  const top = bounds.top - CELL * PADDING_CELLS;
+  return {
+    left,
+    top,
+    columns: Math.ceil((bounds.right - left) / CELL) + PADDING_CELLS,
+    rows: Math.ceil((bounds.bottom - top) / CELL) + PADDING_CELLS,
+  };
+}
+
+function centerOf(grid: Grid, { column, row }: Cell): Spot {
+  return { x: grid.left + (column + 0.5) * CELL, z: grid.top + (row + 0.5) * CELL };
+}
+
+function isInAnyRoom(spot: Spot, rooms: Room[]): boolean {
+  return rooms.some(({ corners }) => isInside(spot, corners));
+}
+
+function isOnGrid({ columns, rows }: Grid, { column, row }: Cell): boolean {
+  return row >= 0 && column >= 0 && row < rows && column < columns;
+}
+
+function isWellInside(grid: Grid, outside: Uint8Array, { column, row }: Cell): boolean {
+  const cellAndNeighbours = [
+    { column, row },
+    { column: column - 1, row },
+    { column: column + 1, row },
+    { column, row: row - 1 },
+    { column, row: row + 1 },
+  ];
+  return cellAndNeighbours.every(
+    (cell) => isOnGrid(grid, cell) && outside[cell.row * grid.columns + cell.column] === 0,
+  );
+}
+
+function markWalls(grid: Grid, walls: Wall[]): Uint8Array {
+  const solid = new Uint8Array(grid.columns * grid.rows);
+  for (const wall of walls) {
     const reach = Math.max(wall.thickness / 2, CELL * 0.75);
-    const column = (x: number) => Math.floor((x - left) / CELL);
-    const row = (z: number) => Math.floor((z - top) / CELL);
-    for (let r = row(Math.min(wall.start.z, wall.end.z) - reach); r <= row(Math.max(wall.start.z, wall.end.z) + reach); r++) {
-      for (let c = column(Math.min(wall.start.x, wall.end.x) - reach); c <= column(Math.max(wall.start.x, wall.end.x) + reach); c++) {
-        if (r >= 0 && c >= 0 && r < rows && c < columns && distanceToWall(center(c, r), wall) <= reach) solid[r * columns + c] = 1;
+    for (const cell of cellsAround(grid, wall, reach)) {
+      if (distanceToWall(centerOf(grid, cell), wall) <= reach) {
+        solid[cell.row * grid.columns + cell.column] = 1;
       }
     }
   }
+  return solid;
+}
 
-  // Flood in from a corner; whatever stays dry is indoors.
-  const outside = new Uint8Array(columns * rows);
-  const queue = [0];
-  outside[0] = 1;
-  while (queue.length > 0) {
-    const cell = queue.pop()!;
-    const c = cell % columns;
-    const near = [cell - columns, cell + columns, ...(c > 0 ? [cell - 1] : []), ...(c < columns - 1 ? [cell + 1] : [])];
-    for (const next of near) {
-      if (next < 0 || next >= outside.length || outside[next] || solid[next]) continue;
-      outside[next] = 1;
-      queue.push(next);
+function cellsAround(grid: Grid, wall: Wall, reach: number): Cell[] {
+  const bounds = boundsOf([wall.start, wall.end]);
+  const firstColumn = Math.floor((bounds.left - reach - grid.left) / CELL);
+  const lastColumn = Math.floor((bounds.right + reach - grid.left) / CELL);
+  const firstRow = Math.floor((bounds.top - reach - grid.top) / CELL);
+  const lastRow = Math.floor((bounds.bottom + reach - grid.top) / CELL);
+  const cells: Cell[] = [];
+  for (let row = firstRow; row <= lastRow; row++) {
+    for (let column = firstColumn; column <= lastColumn; column++) {
+      cells.push({ column, row });
     }
   }
+  return cells.filter((cell) => isOnGrid(grid, cell));
+}
 
-  const open = plan.rooms.filter((r) => r.kind === "outdoor");
-  const indoor = plan.rooms.filter((r) => r.kind !== "outdoor");
-  const covered = (c: number, r: number) => {
-    const at = center(c, r);
-    if (open.some((room) => isInside(at, room.corners))) return false;
-    if (indoor.some((room) => isInside(at, room.corners))) return true;
-    // Stop short of the walls' outer faces. Any overhang would shade them like eaves the home may not have.
-    for (const [x, z] of [[c, r], [c - 1, r], [c + 1, r], [c, r - 1], [c, r + 1]] as const) {
-      if (x < 0 || z < 0 || x >= columns || z >= rows || outside[z * columns + x]) return false;
+function floodFromCorner(grid: Grid, solid: Uint8Array): Uint8Array {
+  const outside = new Uint8Array(solid.length);
+  outside[0] = 1;
+  const queue = [0];
+  for (let cell = queue.pop(); cell !== undefined; cell = queue.pop()) {
+    for (const next of neighboursOf(grid, cell)) {
+      if (outside[next] === 0 && solid[next] === 0) {
+        outside[next] = 1;
+        queue.push(next);
+      }
     }
-    return true;
-  };
+  }
+  return outside;
+}
 
-  // Join cells into runs along each row, and equal runs on neighbouring rows into one slab.
+function neighboursOf({ columns, rows }: Grid, cell: number): number[] {
+  const column = cell % columns;
+  const neighbours = [cell - columns, cell + columns];
+  if (column > 0) {
+    neighbours.push(cell - 1);
+  }
+  if (column < columns - 1) {
+    neighbours.push(cell + 1);
+  }
+  return neighbours.filter((next) => next >= 0 && next < columns * rows);
+}
+
+function mergeIntoSlabs(grid: Grid, isCovered: IsCovered): Slab[] {
   const slabs: Slab[] = [];
-  let above = new Map<string, Slab>();
-  for (let r = 0; r < rows; r++) {
-    const here = new Map<string, Slab>();
-    for (let c = 0; c < columns; c++) {
-      if (!covered(c, r)) continue;
-      const from = c;
-      while (c < columns && covered(c, r)) c++;
-      const key = `${from}-${c}`;
-      const slab = above.get(key) ?? { x: left + from * CELL, z: top + r * CELL, width: (c - from) * CELL, depth: 0 };
-      if (slab.depth === 0) slabs.push(slab);
+  let slabsAbove = new Map<string, Slab>();
+  for (let row = 0; row < grid.rows; row++) {
+    const slabsHere = new Map<string, Slab>();
+    for (const { from, to } of coveredRuns(grid, row, isCovered)) {
+      const key = `${from}-${to}`;
+      const above = slabsAbove.get(key);
+      const slab = above ?? {
+        x: grid.left + from * CELL,
+        z: grid.top + row * CELL,
+        width: (to - from) * CELL,
+        depth: 0,
+      };
+      if (!above) {
+        slabs.push(slab);
+      }
       slab.depth += CELL;
-      here.set(key, slab);
+      slabsHere.set(key, slab);
     }
-    above = here;
+    slabsAbove = slabsHere;
   }
   return slabs;
+}
+
+function coveredRuns(grid: Grid, row: number, isCovered: IsCovered): { from: number; to: number }[] {
+  const runs: { from: number; to: number }[] = [];
+  let from: number | null = null;
+  for (let column = 0; column <= grid.columns; column++) {
+    const covered = column < grid.columns && isCovered({ column, row });
+    if (covered) {
+      from ??= column;
+    } else if (from !== null) {
+      runs.push({ from, to: column });
+      from = null;
+    }
+  }
+  return runs;
 }

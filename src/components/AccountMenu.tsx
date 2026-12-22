@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import type { User } from "../lib/auth.ts";
 import { api, ApiError } from "../lib/client-api.ts";
+import { AlertIcon, ChevronIcon, FablesIcon, SignOutIcon } from "./icons.tsx";
 
 /** Sign in and create-account links for a visitor, or the account menu for someone signed in. */
 export function AccountMenu({ user }: { user: User | null }) {
@@ -52,38 +53,55 @@ export function AccountMenu({ user }: { user: User | null }) {
   if (!user) {
     return (
       <div className="account">
-        <Link href="/login" aria-current={here === "/login" ? "page" : undefined}>
+        <Link href="/login" className="ghost" aria-current={here === "/login" ? "page" : undefined}>
           Sign in
         </Link>
         <Link href="/signup" className="cta" aria-current={here === "/signup" ? "page" : undefined}>
-          Create account
+          <span className="long">Create account</span>
+          <span className="short" aria-hidden="true">
+            Sign up
+          </span>
         </Link>
       </div>
     );
   }
 
+  const initial = user.email[0]!.toUpperCase();
   return (
     <div className="account" ref={box}>
       <button ref={toggle} type="button" className="account-button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
         <span className="avatar" aria-hidden="true">
-          {user.email[0]!.toUpperCase()}
+          {initial}
         </span>
         <span className="who">{user.email}</span>
+        <ChevronIcon className="chevron" width="1em" height="1em" />
         <span className="sr-only">Account</span>
       </button>
       {open && (
         <div className="account-panel" id={id}>
-          <p>
-            Signed in as <strong>{user.email}</strong>
-          </p>
+          <div className="account-head">
+            <span className="avatar large" aria-hidden="true">
+              {initial}
+            </span>
+            <p>
+              <span>Signed in as</span>
+              <strong>{user.email}</strong>
+            </p>
+          </div>
           <Link href="/#fables" onClick={() => setOpen(false)}>
-            Your Fables
+            <FablesIcon />
+            <span>
+              Your Fables
+              <small>Saved floor plans</small>
+            </span>
           </Link>
-          <button type="button" disabled={working} onClick={() => void signOut()}>
-            Sign out
+          <button type="button" className="sign-out" disabled={working} onClick={() => void signOut()}>
+            <SignOutIcon />
+            <span>{working ? "Signing out…" : "Sign out"}</span>
           </button>
           {error && (
-            <p className="error" role="alert">
+            <p className="panel-error" role="alert">
+              <AlertIcon />
               {error}
             </p>
           )}

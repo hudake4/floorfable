@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Masthead } from "../components/Masthead.tsx";
 import "./globals.css";
+import "./chrome.css";
 
 export const metadata: Metadata = {
   title: "Floorfable",

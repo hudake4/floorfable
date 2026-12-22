@@ -51,6 +51,7 @@ Code comments aren't allowed in this repo. These are the reasons that names and 
 - **The first city listed for a time zone** in `src/lib/places.ts` is the one guessed for a computer set to that zone.
 - **Shared locations are rounded to a tenth of a degree.** That moves the sun by nothing you could see and doesn't pin down a home.
 - **Clock formatters are kept** (`src/lib/sun.ts`). Making one is slow, and playing the day needs several for every frame.
+- **The sun's settings know how often a Fable has set them** (`src/components/studio/sun-state.ts`). While the day plays, one more change may already be on its way when a Fable opens. It belongs to an earlier count, so it's refused and the saved time stays.
 
 ## The real sky
 

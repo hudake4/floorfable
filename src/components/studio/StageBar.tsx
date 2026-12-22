@@ -13,8 +13,6 @@ type StageBarProps = {
   onFurnish: (furnished: boolean) => void;
 };
 
-const HOW_TO_WALK = "Drag to look around. Move with W A S D or the arrow keys. ";
-
 export function StageBar({ mode, units, furnished, onChange, onFurnish }: StageBarProps): ReactNode {
   return (
     <>
@@ -34,8 +32,10 @@ export function StageBar({ mode, units, furnished, onChange, onFurnish }: StageB
             `Drag to turn, scroll to zoom. Each square is ${units === "ft" ? "3 ft" : "1 m"}.`
           ) : (
             <>
-              {HOW_TO_WALK}
-              <span className="skip">Either skips the flight in. </span>Esc to leave.
+              Drag to look around. <span className="with-keys">Move with W A S D or the arrow keys. </span>
+              <span className="with-touch">Walk with the arrows. </span>
+              <span className="skip">Either skips the flight in. </span>
+              <span className="with-keys">Esc to leave.</span>
             </>
           )}
         </p>

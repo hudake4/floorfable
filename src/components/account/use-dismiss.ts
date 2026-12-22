@@ -16,8 +16,9 @@ export function useDismiss(isOpen: boolean, onDismiss: () => void): Dismissable 
         onDismiss();
       }
     }
-    function dismissOnEscape({ key }: KeyboardEvent): void {
-      if (key === "Escape") {
+    function dismissOnEscape(event: KeyboardEvent): void {
+      if (event.key === "Escape") {
+        event.stopPropagation();
         onDismiss();
         toggle.current?.focus();
       }

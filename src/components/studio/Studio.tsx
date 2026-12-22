@@ -22,7 +22,7 @@ export function Studio({ user }: { user: User | null }): ReactNode {
   const homes = useHomes();
   const { home, building, mode, progress, problem, changeMode, upload, pick, readAgain, cancel } = homes;
   const [furnished, setFurnished] = useState(true);
-  const { isOn, sun, toggle, change, restore } = useSun();
+  const { isOn, sun, timesRestored, toggle, change, restore } = useSun();
   const { target, isDropping } = useFileDrop<HTMLElement>(upload);
 
   function restoreSettings(settings: FableSettings): void {
@@ -45,7 +45,7 @@ export function Studio({ user }: { user: User | null }): ReactNode {
         <StageBar mode={mode} units={units} furnished={furnished} onChange={changeMode} onFurnish={setFurnished} />
       </section>
 
-      <SunPanel on={isOn} sun={sun} onToggle={toggle} onChange={change} />
+      <SunPanel key={timesRestored} on={isOn} sun={sun} onToggle={toggle} onChange={change} />
 
       <aside className="sheet">
         <header>

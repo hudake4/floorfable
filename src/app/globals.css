@@ -634,15 +634,24 @@ ul {
   pointer-events: none;
 }
 
-.touch-pad {
+.touch-pad,
+.hint .with-touch {
   display: none;
 }
 
 @media (pointer: coarse) {
+  .hint .with-keys {
+    display: none;
+  }
+
+  .hint .with-touch {
+    display: inline;
+  }
+
   .touch-pad {
     position: absolute;
     right: 16px;
-    bottom: 130px;
+    bottom: 136px;
     z-index: 20;
     display: grid;
     grid-template-areas: ". forward ." "left back right";
@@ -678,6 +687,12 @@ ul {
   }
 }
 
+@media (pointer: coarse) and (min-width: 667px) and (max-width: 860px) and (max-height: 500px) {
+  .touch-pad {
+    bottom: 60px;
+  }
+}
+
 @media (max-width: 860px) {
   .studio {
     grid-template-columns: minmax(0, 1fr);
@@ -690,8 +705,7 @@ ul {
   }
 
   .furniture-toggle {
-    top: 12px;
-    right: 12px;
+    inset: 12px auto auto 12px;
   }
 
   .sun-panel {

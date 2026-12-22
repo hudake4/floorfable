@@ -23,6 +23,21 @@ To use a key, copy `.env.example` to `.env.local` and paste the key there. Never
 
 **Don't put this version on the internet.** Reading a plan needs an account, but anyone can make one and there's no limit per person yet, so anyone who found the app could spend your Anthropic credit. For that reason it only accepts connections from your own computer.
 
+### Run it with Docker
+
+Each release has an image for Intel and ARM. Copy `.env.example` to `.env.docker`, fill in `BETTER_AUTH_URL` (`http://localhost:3000` on your own computer) and `BETTER_AUTH_SECRET`, then:
+
+```bash
+docker run --detach --name floorfable --publish 127.0.0.1:3000:3000 \
+  --env-file .env.docker --volume floorfable:/data ghcr.io/petzkod5/floorfable:latest
+```
+
+Accounts, Fables and saved readings are kept in the `floorfable` volume, so they survive a new version. Back it up, and run only one container on it at a time. `/api/health` says whether the app can use its database.
+
+The image runs as if it were online, so the list under [Before putting it online](#before-putting-it-online) applies: signing up with an email is refused, and people need Google, GitHub, Apple or Pocket ID to sign in. The sample home works without any of that.
+
+To check that an image was built by this repo, run `gh attestation verify oci://ghcr.io/petzkod5/floorfable:latest --repo petzkod5/floorfable`. To build your own, run `docker build --tag floorfable .`.
+
 ## How it works
 
 1. `src/components/studio/document.ts` opens the file in the browser and draws its pages. A PDF itself never leaves the browser, only pictures of its first 12 pages.
@@ -171,7 +186,15 @@ npm run eval -- --cases photo,office --tiles 2400
 npm run eval -- --draw   # saves the test pictures without calling Claude
 ```
 
-Lint and typecheck also run on every pull request. The rules are in `.oxlintrc.json` and summed up in [AGENTS.md](AGENTS.md). Code comments aren't allowed, so the reasons behind surprising code are in [docs/design-notes.md](docs/design-notes.md).
+All of these except `eval` also run on every pull request, which has to pass them before it can be merged. CI builds the app and starts the Docker image too. The rules are in `.oxlintrc.json` and summed up in [AGENTS.md](AGENTS.md). Code comments aren't allowed, so the reasons behind surprising code are in [docs/design-notes.md](docs/design-notes.md).
+
+## Releases
+
+Pull requests are squashed into one commit with the pull request's title, so the title has to be a [conventional commit](https://www.conventionalcommits.org), such as `feat: join floors with stairs`. [release-please](https://github.com/googleapis/release-please) reads those commits and keeps a pull request open with the next version and its changelog. GitHub holds back that pull request's checks because a bot opened it, so choose **Approve workflows to run** on it first. Merging it tags the release and publishes the image.
+
+Until 1.0, `feat` and breaking changes raise the middle number, and `fix` and `perf` the last one. The other types don't make a release by themselves.
+
+If publishing the image fails, open the run under **Actions** and choose **Re-run failed jobs**.
 
 ## What's next
 
@@ -183,3 +206,7 @@ Lint and typecheck also run on every pull request. The rules are in `.oxlintrc.j
 - [ ] Room photos, to give the AI more context
 - [ ] Style questionnaire and budget
 - [ ] Furniture from real stores that fits the style, the space and the budget
+
+## Licence
+
+[MIT](LICENSE.md). The furniture, materials and sky data come from others; each folder's `SOURCES.md` in `public/` says where from and on what terms.

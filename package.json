@@ -2,6 +2,7 @@
   "name": "floorfable",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "copy-pdfjs": "node scripts/copy-pdfjs.ts",
@@ -16,7 +17,7 @@
     "lint:format": "oxfmt --check --disable-nested-config",
     "lint:fix": "oxlint --fix --disable-nested-config && oxfmt --disable-nested-config",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --testTimeout=30000",
     "make-sample": "node scripts/make-sample.ts",
     "eval": "node --env-file-if-exists=.env.local scripts/eval/run.ts"
   },

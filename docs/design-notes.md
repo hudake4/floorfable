@@ -240,3 +240,15 @@ Code comments aren't allowed in this repo. These are the reasons that names and 
 - **The quality is kept outside React** (`src/components/quality/use-quality.ts`), so the page and the 3D view, which React draws separately, always agree. The server can't know the device, so it answers High.
 - **Only a frame that came right after another is timed.** A gap usually means nothing moved. If nothing is drawn for two screen refreshes, the view has gone quiet and the next frame doesn't count.
 - **Quality is judged on 40 frames,** enough that a few slow ones after loading can't tip it. Frames over 25 ms, below 40 a second, make turning and walking look jerky.
+
+## Building and releasing
+
+- **`NEXT_OUTPUT=standalone` is only set in the Dockerfile.** `npm start` doesn't work with that output.
+- **The image has no shell or package manager** (the distroless base in `Dockerfile`), so there's less to attack and update. To look inside, start its Node: `docker run --rm -it --entrypoint /nodejs/bin/node floorfable`.
+- **The release pull request's checks wait for someone to approve them.** GitHub does that for pull requests opened with the default token. Starting them from the release workflow wouldn't help, because the rules on `main` don't count checks from a run started that way. The way around it is a GitHub App or a personal token to look after.
+- **The image is published by the same workflow that makes the release,** because a tag made with the default token doesn't start another one.
+- **`.release-please-manifest.json` keeps its line breaks.** release-please copies the layout it finds, and the format check refuses the file on one line.
+- **Each architecture is built on its own kind of machine and joined afterwards,** because emulating ARM is many times slower.
+- **Actions and base images are pinned by checksum,** so a moved tag can't change what runs. Dependabot updates them.
+- **Tests may take 30 seconds each.** The ones that fly through every furnished home pass 5 seconds on a busy machine.
+- **Dependabot leaves `three` below 0.188** because `postprocessing` needs it to.

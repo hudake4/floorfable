@@ -11,6 +11,10 @@ Run `npm run lint` and `npm run typecheck` before you finish. CI runs both, and 
 
 `npm run lint:fix` fixes what it can.
 
+## Pull requests
+
+The title must be a conventional commit, such as `feat: join floors with stairs` or `fix(sky): keep the sun in place`. It becomes the commit on `main`, and release-please works out the next version from it. Don't edit `CHANGELOG.md`, `.release-please-manifest.json` or the version in `package.json` by hand.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

@@ -13,9 +13,10 @@ const JSON_COMMENT = /"(?:\\.|[^"\\])*"|(?<comment>\/[/*])/gu;
 const SVG_COMMENT = /(?<comment><!--|\/\*|(?<=<script(?:(?!<\/script)[\s\S])*)\/\/)/giu;
 const YAML_COMMENT =
   /(?<=^[ \t]*(?:- +)*|: +|[[{,] *)(?:"(?:\\.|[^"\\\n])*"|'[^'\n]*')(?=\s*(?:$|[\]},:]|#))|(?<=^|[\s;])(?<comment>#)/gmu;
+const DOCKERFILE_COMMENT = /"(?:\\.|[^"\\\n])*"|'[^'\n]*'|(?<=^|[\s;])(?<comment>#)/gmu;
 const EMBEDDED_COMMENT = /(?<=[\s;,(){`]|(?<!\$\{[^{}]*)\})\/[/*]/gu;
 const NODE_SHEBANG = "/usr/bin/env node";
-const UNCHECKED_NAMES = new Set([".gitignore", ".env.example"]);
+const UNCHECKED_NAMES = new Set([".gitignore", ".env.example", ".dockerignore"]);
 const UNCHECKED_EXTENSIONS = new Set([
   ".md",
   ".png",
@@ -36,6 +37,7 @@ const FINDERS = new Map<string, FindComments>([
   [".svg", matchComments(SVG_COMMENT)],
   [".yml", matchComments(YAML_COMMENT)],
   [".yaml", matchComments(YAML_COMMENT)],
+  [".dockerfile", matchComments(DOCKERFILE_COMMENT)],
 ]);
 
 const present = listFiles("--cached", "--others", "--exclude-standard", "--deduplicate");
@@ -58,7 +60,7 @@ function listFiles(...flags: string[]): string[] {
 }
 
 async function checkFile(file: string): Promise<string[]> {
-  const extension = path.extname(file).toLowerCase();
+  const extension = findExtension(file);
   if (UNCHECKED_NAMES.has(path.basename(file)) || UNCHECKED_EXTENSIONS.has(extension)) {
     return [];
   }
@@ -74,6 +76,10 @@ async function checkFile(file: string): Promise<string[]> {
     const place = `${file}:${linesBefore.length}:${column}`;
     return `${place} Comments are banned. Delete it and say the same through names and structure.`;
   });
+}
+
+function findExtension(file: string): string {
+  return path.basename(file) === "Dockerfile" ? ".dockerfile" : path.extname(file).toLowerCase();
 }
 
 async function findInScript(file: string, source: string): Promise<number[]> {

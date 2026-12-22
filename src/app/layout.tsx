@@ -1,6 +1,7 @@
 import "@fontsource-variable/bricolage-grotesque";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { Masthead } from "../components/Masthead.tsx";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -13,7 +14,10 @@ export const viewport: Viewport = { themeColor: "#1e5a4e" };
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <Masthead />
+        {children}
+      </body>
     </html>
   );
 }

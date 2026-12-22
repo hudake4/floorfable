@@ -43,9 +43,8 @@ async function post(url: string, body: FormData, signal: AbortSignal) {
   return result;
 }
 
-export function Studio({ user: signedInUser }: { user: User | null }) {
+export function Studio({ user }: { user: User | null }) {
   const [home, setHome] = useState(sampleHome);
-  const [user, setUser] = useState(signedInUser);
   /** The saved Fable that's on show, if there is one. Changes to it are saved over it. */
   const [fable, setFable] = useState<string | null>(null);
   const [saves, setSaves] = useState(0);
@@ -193,10 +192,8 @@ export function Studio({ user: signedInUser }: { user: User | null }) {
       setFable(id);
     });
 
-  function changeUser(next: User | null) {
-    setUser(next);
-    if (!next) setFable(null);
-  }
+  // Signing in and out happens elsewhere, and this page stays as it is. Whatever was saved by one person isn't "open" for the next.
+  useEffect(() => setFable(null), [user?.id]);
 
   function cancel() {
     request.current?.abort();
@@ -250,8 +247,7 @@ export function Studio({ user: signedInUser }: { user: User | null }) {
 
       <aside className="sheet">
         <header>
-          <h1>Floorfable</h1>
-          <p>Upload a floor plan and walk through it in 3D.</p>
+          <h1>Upload a floor plan and walk through it in 3D.</h1>
         </header>
 
         <div className="upload">
@@ -286,7 +282,6 @@ export function Studio({ user: signedInUser }: { user: User | null }) {
 
         <FablesPanel
           user={user}
-          onUser={changeUser}
           current={fable}
           title={home.title}
           onTitle={(title) => setHome((now) => ({ ...now, title }))}

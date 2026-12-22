@@ -11,6 +11,7 @@
   --door: #d98200;
   --window: #1f7fc4;
   --night: #2d4468;
+  --masthead: 60px;
   font-family: "Bricolage Grotesque Variable", system-ui, sans-serif;
   color: var(--ink);
   line-height: 1.45;
@@ -47,7 +48,7 @@ button {
 .studio {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 380px;
-  height: 100dvh;
+  height: calc(100dvh - var(--masthead));
 }
 
 .stage {
@@ -126,7 +127,7 @@ button {
   justify-self: start;
   z-index: 30;
   width: 288px;
-  max-height: calc(100dvh - 150px);
+  max-height: calc(100dvh - var(--masthead) - 150px);
   margin: 20px;
   overflow-y: auto;
   border-radius: 8px;
@@ -294,8 +295,10 @@ h1 {
   line-height: 1;
 }
 
-header p {
-  margin-top: 8px;
+.sheet header h1 {
+  font-size: 26px;
+  line-height: 1.15;
+  font-stretch: 85%;
 }
 
 h2 {
@@ -682,22 +685,18 @@ ul {
   cursor: default;
 }
 
-.fables-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-}
-
-.fables-top p {
-  overflow-wrap: anywhere;
-}
-
 .fables .actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.fables a.primary,
+.fables a.secondary {
+  display: inline-grid;
+  place-items: center;
+  color: inherit;
+  text-decoration: none;
 }
 
 .fables .secondary {
@@ -794,4 +793,270 @@ ul {
   background: var(--wall);
   color: #fff;
   font-weight: 650;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.masthead {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  height: var(--masthead);
+  padding: 0 24px;
+  border-bottom: 1px solid var(--mat-line);
+  background: var(--mat-deep);
+  color: var(--paper);
+}
+
+.masthead a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.brand {
+  font-size: 26px;
+  font-weight: 750;
+  font-stretch: 78%;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.masthead nav ul {
+  display: flex;
+  gap: 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.masthead nav a,
+.account > a {
+  display: block;
+  padding: 8px 12px;
+  border-radius: 6px;
+}
+
+.masthead nav a:hover,
+.account > a:hover,
+.account-button:hover {
+  background: rgb(247 249 246 / 0.12);
+}
+
+.masthead [aria-current="page"] {
+  background: rgb(247 249 246 / 0.18);
+  font-weight: 650;
+}
+
+.account {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  min-width: 0;
+}
+
+.account .cta {
+  background: var(--pencil);
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.account .cta:hover {
+  background: #ffc84d;
+}
+
+.account-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 280px;
+  min-height: 40px;
+  padding: 0 14px 0 4px;
+  border: 1px solid var(--mat-line);
+  border-radius: 20px;
+  background: none;
+  color: inherit;
+}
+
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--pencil);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.who {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  display: grid;
+  gap: 2px;
+  width: 260px;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
+  color: var(--ink);
+}
+
+.account-panel p {
+  margin: 0 0 6px;
+  padding: 0 10px 8px;
+  border-bottom: 1px solid var(--paper-shade);
+  color: var(--ink-soft);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.account-panel a,
+.account-panel button {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: inherit;
+  line-height: 40px;
+  text-align: left;
+}
+
+.account-panel a:hover,
+.account-panel button:hover:enabled {
+  background: var(--paper-shade);
+}
+
+.account-panel .error {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border: 0;
+  border-left: 4px solid var(--wall);
+  border-radius: 0;
+  background: #fbe9ed;
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+.auth-page {
+  display: grid;
+  place-items: center;
+  min-height: calc(100dvh - var(--masthead));
+  padding: 24px 16px;
+}
+
+.auth-card {
+  display: grid;
+  gap: 8px;
+  width: min(100%, 420px);
+  padding: 32px;
+  border-radius: 10px;
+  background: var(--paper);
+}
+
+.auth-card h1 {
+  font-size: 34px;
+}
+
+.auth-card p {
+  color: var(--ink-soft);
+  font-size: 15px;
+}
+
+.auth-card label {
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.auth-card input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--ink-soft);
+  border-radius: 5px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.auth-card .hint-text {
+  margin-top: -2px;
+  font-size: 14px;
+}
+
+.auth-card .primary {
+  margin-top: 12px;
+}
+
+.auth-card .primary:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.auth-card .error {
+  margin-top: 4px;
+  padding: 10px 12px;
+  border-left: 4px solid var(--wall);
+  background: #fbe9ed;
+  color: var(--ink);
+}
+
+.auth-card .switch-form {
+  margin-top: 8px;
+  text-align: center;
+}
+
+.auth-card a {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+@media (max-width: 560px) {
+  .masthead {
+    gap: 8px;
+    padding: 0 12px;
+  }
+
+  .brand {
+    font-size: 22px;
+  }
+
+  .masthead nav a,
+  .account > a {
+    padding: 8px;
+  }
+
+  .who {
+    display: none;
+  }
+
+  .account-button {
+    padding: 0 4px;
+  }
+
+  .auth-card {
+    padding: 24px 20px;
+  }
 }

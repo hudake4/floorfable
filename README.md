@@ -34,7 +34,7 @@ To use a key, copy `.env.example` to `.env.local` and paste the key there. Never
 
 ## Accounts and Fables
 
-Sign up with an email and a password, then save the floor plan on show as a **Fable**. A Fable keeps the picture you uploaded, what Claude read from it, its name, the units and the sun settings. Open it from **Your Fables** on any device you sign in on, and the model comes back as you left it. **Save changes** writes over the open Fable and **Save a copy** makes a second one, handy for trying a different set-up. You can keep 50.
+Create an account from the bar across the top (or at `/signup`), or sign in at `/login`. Then save the floor plan on show as a **Fable**. A Fable keeps the picture you uploaded, what Claude read from it, its name, the units and the sun settings. Open it from **Your Fables** in the sidebar, which the account menu and the **Your Fables** link in the top bar jump to, on any device you sign in on. The model comes back as you left it. **Save changes** writes over the open Fable and **Save a copy** makes a second one, handy for trying a different set-up. You can keep 50.
 
 Nothing needs setting up. Everything is kept in one SQLite file, `.data/floorfable.db`, which is created on first use. Set `FLOORFABLE_DATA_DIR` to keep it somewhere else. Back that file up, because it is the only copy; deleting it deletes every account and Fable.
 
@@ -44,7 +44,9 @@ Nothing needs setting up. Everything is kept in one SQLite file, `.data/floorfab
 - Requests that another website makes through your browser are refused.
 - There's no password reset, email check or account deletion yet.
 
-The code is in `src/lib/auth.ts` (passwords, sessions), `src/lib/fables.ts` (saving) and the routes under `src/app/api/auth` and `src/app/api/fables`. Every Fable query includes who owns it, so nobody can open, change or delete another person's.
+Signing in leaves the page, so a plan you've just uploaded has to be uploaded again afterwards. That costs nothing: the same picture is never read twice. Signing out from the account menu keeps what's on screen. Pictures of each screen are in `docs/`.
+
+The code is in `src/lib/auth.ts` (passwords, sessions), `src/lib/fables.ts` (saving) the routes under `src/app/api/auth` and `src/app/api/fables`, and the pages `src/app/login`, `src/app/signup` and `src/components/Masthead.tsx`. Every Fable query includes who owns it, so nobody can open, change or delete another person's.
 
 ## Sunlight
 

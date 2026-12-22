@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useId, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import type { User } from "../lib/auth.ts";
-import { api, ApiError, jsonBody } from "../lib/client-api.ts";
+import { api, ApiError } from "../lib/client-api.ts";
 import type { FableSummary } from "../lib/fables.ts";
 
 type Props = {
   user: User | null;
-  onUser: (user: User | null) => void;
   /** The Fable on show, if it came from or has been saved to the account. */
   current: string | null;
   title: string;
@@ -22,75 +23,79 @@ type Props = {
 };
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+const SIGNED_OUT = "You were signed out. Sign in again to carry on.";
 
-export function FablesPanel({ user, onUser, current, title, onTitle, onSave, onOpen, saves, busy }: Props) {
+/** Saving what's on show, and the Fables saved before. Signing in and out happens in the masthead and on the login page. */
+export function FablesPanel({ user, current, title, onTitle, onSave, onOpen, saves, busy }: Props) {
+  const router = useRouter();
   const [message, setMessage] = useState<{ text: string; problem: boolean } | null>(null);
   const [working, setWorking] = useState(false);
 
-  /** Runs something that needs the account. If the sign-in has run out, says so and goes back to the sign-in form. */
-  async function attempt(job: () => Promise<string | void>) {
+  /** The sign-in has run out. Redraws the page and masthead for a visitor, and says why. */
+  function expired() {
+    setMessage({ text: SIGNED_OUT, problem: true });
+    router.refresh();
+  }
+
+  async function attempt(job: () => Promise<string>) {
     setWorking(true);
     setMessage(null);
     try {
-      const text = await job();
-      if (text) setMessage({ text, problem: false });
+      setMessage({ text: await job(), problem: false });
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401 && user) {
-        onUser(null);
-        setMessage({ text: "You were signed out. Sign in again to carry on.", problem: true });
-      } else {
-        if (!(error instanceof ApiError)) console.error(error);
-        setMessage({ text: error instanceof ApiError ? error.message : "Something went wrong. Try again.", problem: true });
-      }
+      if (error instanceof ApiError && error.status === 401) return expired();
+      if (!(error instanceof ApiError)) console.error(error);
+      setMessage({ text: error instanceof ApiError ? error.message : "Something went wrong. Try again.", problem: true });
     } finally {
       setWorking(false);
     }
   }
 
-  // Whatever was said to the last person to sign in shouldn't greet the next one.
   if (!user) {
     return (
-      <SignIn
-        notice={message}
-        onUser={(next) => {
-          setMessage(null);
-          onUser(next);
-        }}
-      />
+      <section className="fables" id="fables" aria-labelledby="fables-heading">
+        <h2 id="fables-heading">Your Fables</h2>
+        <p>Save a floor plan as a Fable, with your settings, and come back to it later on any device.</p>
+        <div className="actions">
+          <Link href="/login" className="primary">
+            Sign in
+          </Link>
+          <Link href="/signup" className="secondary">
+            Create an account
+          </Link>
+        </div>
+        {message?.problem && (
+          <p className="error" role="alert">
+            {message.text}
+          </p>
+        )}
+      </section>
     );
   }
 
   return (
-    <section className="fables" aria-label="Your Fables">
-      <div className="fables-top">
-        <h2>Your Fables</h2>
-        <p>
-          {user.email}{" "}
-          <button
-            type="button"
-            className="link"
-            disabled={working}
-            onClick={() =>
-              attempt(async () => {
-                await api("/api/auth/logout", { method: "POST" });
-                onUser(null);
-              })
-            }
-          >
-            Sign out
-          </button>
-        </p>
-      </div>
+    <section className="fables" id="fables" aria-labelledby="fables-heading">
+      <h2 id="fables-heading">Your Fables</h2>
 
       <div className="save">
         <label htmlFor="fable-name">Name</label>
         <input id="fable-name" type="text" value={title} maxLength={80} onChange={(e) => onTitle(e.target.value)} />
         <div className="actions">
-          <button type="button" className="primary" disabled={working || busy || !title.trim()} onClick={() => attempt(async () => (await onSave(false), current ? "Saved." : "Saved as a Fable."))}>
+          <button
+            type="button"
+            className="primary"
+            disabled={working || busy || !title.trim()}
+            onClick={() => attempt(async () => (await onSave(false), current ? "Saved." : "Saved as a Fable."))}
+          >
             {current ? "Save changes" : "Save as a Fable"}
           </button>
           {current && (
-            <button type="button" className="secondary" disabled={working || busy || !title.trim()} onClick={() => attempt(async () => (await onSave(true), "Saved as a new Fable."))}>
+            <button
+              type="button"
+              className="secondary"
+              disabled={working || busy || !title.trim()}
+              onClick={() => attempt(async () => (await onSave(true), "Saved as a new Fable."))}
+            >
               Save a copy
             </button>
           )}
@@ -103,7 +108,7 @@ export function FablesPanel({ user, onUser, current, title, onTitle, onSave, onO
         )}
       </div>
 
-      <FableList current={current} saves={saves} busy={busy} onOpen={onOpen} onProblem={(text) => setMessage({ text, problem: true })} onSignedOut={() => onUser(null)} />
+      <FableList current={current} saves={saves} busy={busy} onOpen={onOpen} onProblem={(text) => setMessage({ text, problem: true })} onSignedOut={expired} />
     </section>
   );
 }
@@ -155,7 +160,12 @@ function FableList({
     }
   }
 
-  if (failed) return <p className="error" role="alert">Your saved Fables couldn't be loaded. Reload the page to try again.</p>;
+  if (failed)
+    return (
+      <p className="error" role="alert">
+        Your saved Fables couldn't be loaded. Reload the page to try again.
+      </p>
+    );
   if (!fables) return <p aria-busy="true">Loading your Fables…</p>;
   if (fables.length === 0) return <p>Nothing saved yet. Save this plan and it will be here next time you sign in.</p>;
 
@@ -184,75 +194,5 @@ function FableList({
         </li>
       ))}
     </ul>
-  );
-}
-
-function SignIn({ onUser, notice }: { onUser: (user: User) => void; notice: { text: string; problem: boolean } | null }) {
-  const [creating, setCreating] = useState(false);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [working, setWorking] = useState(false);
-  const id = useId();
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    setWorking(true);
-    setError(null);
-    try {
-      const { user } = await api<{ user: User }>(`/api/auth/${creating ? "signup" : "login"}`, { method: "POST", ...jsonBody({ email, password }) });
-      setPassword("");
-      onUser(user);
-    } catch (cause) {
-      if (!(cause instanceof ApiError)) console.error(cause);
-      setError(cause instanceof ApiError ? cause.message : "Something went wrong. Try again.");
-    } finally {
-      setWorking(false);
-    }
-  }
-
-  return (
-    <section className="fables" aria-label="Your Fables">
-      <h2>{creating ? "Create an account" : "Sign in"}</h2>
-      <p>Save a floor plan as a Fable, with your settings, and come back to it later on any device.</p>
-      <form onSubmit={submit}>
-        <label htmlFor={`${id}-email`}>Email</label>
-        <input id={`${id}-email`} type="email" name="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        <label htmlFor={`${id}-password`}>Password</label>
-        <input
-          id={`${id}-password`}
-          type="password"
-          name="password"
-          autoComplete={creating ? "new-password" : "current-password"}
-          required
-          minLength={creating ? 8 : undefined}
-          aria-describedby={creating ? `${id}-rules` : undefined}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-        {creating && <p id={`${id}-rules`}>At least 8 characters.</p>}
-        <button type="submit" className="primary" disabled={working}>
-          {working ? "One moment…" : creating ? "Create account" : "Sign in"}
-        </button>
-        {(error ?? notice?.text) && (
-          <p className="error" role="alert">
-            {error ?? notice?.text}
-          </p>
-        )}
-      </form>
-      <p>
-        {creating ? "Already have an account? " : "New here? "}
-        <button
-          type="button"
-          className="link"
-          onClick={() => {
-            setCreating(!creating);
-            setError(null);
-          }}
-        >
-          {creating ? "Sign in" : "Create an account"}
-        </button>
-      </p>
-    </section>
   );
 }

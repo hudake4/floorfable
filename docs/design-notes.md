@@ -92,6 +92,22 @@ Code comments aren't allowed in this repo. These are the reasons that names and 
 - **Rows near the top and bottom of the room's picture count for less,** because they cover less of the room.
 - **An `.hdr` pixel is three colours sharing one exponent.** Its rows are packed by turning a run of equal bytes into a count and one byte.
 
+## Floor reflections
+
+- **One picture serves every floor.** They all lie at one height, so the home drawn from as far below the floor as the camera is above it holds what each of them reflects. This is the technique of drei's `MeshReflectorMaterial`, which would draw the home once per material.
+- **The mirrored camera is flipped twice,** once for the floor and once in its picture, so shapes aren't turned inside out.
+- **The near side of what the mirrored camera sees is tilted into the floor** (`src/components/stage/reflections/aim-mirror.ts`). See Lengyel, "Oblique View Frustum Depth Projection and Clipping". The cut lies half a centimetre lower, so the undersides of walls are in the picture and no light leaks in below them.
+- **The picture reaches 15% further than the view,** so blurring has something to work with at the edges. Half the view's size is enough, because everything in it ends up blurred.
+- **Floors and the ground are left out,** because they never show in a floor and would hide the room above. They're hidden by layer, not by visibility, which would also hide anything placed inside them. Instanced, batched and skinned shapes stay in, because their own shape doesn't say where they are.
+- **The picture is taken after everything has moved,** the camera included, and before `Effects` draws the view. It never asks for a frame. If the sun has just moved, this draws its shadows and the view reuses them. What's hidden lies under everything else, so it casts none.
+- **The picture's opacity holds how far off each thing is:** the share of the way from the camera to the thing that lies beyond the floor. The blur grows with that, and unlike a distance it can be averaged. Smaller and smaller copies let floors blur by any amount at the same cost.
+- **The sky counts as 2.2 times brighter than it's drawn,** which is little brighter than a white wall. A real one is far brighter, which is why windows are what you notice in a floor. Its light spreads from the window it comes through, so it counts as 1.5 m high.
+- **Whatever touches the floor counts most when edges are smoothed,** or the bright sky behind a far wall would show as a line along its foot. For the same reason the sharp picture has the last word on distance there, and the floor looks one dot further up.
+- **Low angles smear the room along the view far more than across it,** which makes a floor look polished and not frosted. No ray may end up under the floor.
+- **The reflection replaces the sheen from the picture of a made-up room,** which would otherwise be there twice. What a floor reflects it no longer shows of its own colour. Like varnish, it reflects little from straight above and much more at a low angle; `reflects` in `src/lib/materials.ts` is the most it ever does.
+- **From above, floors reflect only the walls.** There's no ceiling, and behind the home is the colour of the mat. You only look steeply down, where real floors reflect little, so the walls add a stronger glow and the floor keeps all of its own colour. The sky and ceilings appear bit by bit on the way in.
+- **The floors' shaders hold the room even when reflections are off** (`src/components/stage/reflections/room-in-floor.ts`). When you switch back, three.js reuses the shader it made before but gives it the values of the last one it made. Without the room in there, floors would show an old picture.
+
 ## Flying in
 
 - **Plans don't say which door is the front one,** so `src/lib/plan/front-doors.ts` ranks them. What lies on each side is measured, because walls are sometimes wrongly marked as outer or inner. Rooms may be traced along the walls' faces or their middles, so it looks a little way off first.

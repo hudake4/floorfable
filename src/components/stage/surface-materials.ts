@@ -4,6 +4,8 @@ import type { MeshStandardMaterialParameters, Texture } from "three";
 import { floorFor, pictureUrl, SURFACES } from "../../lib/materials.ts";
 import type { PicturePart, SurfaceName } from "../../lib/materials.ts";
 import type { RoomKind } from "../../lib/plan/schema.ts";
+import { createRoomInFloor, letReflect } from "./reflections/room-in-floor.ts";
+import type { RoomInFloor } from "./reflections/room-in-floor.ts";
 import { drawRisen } from "./rising-walls.ts";
 import { hideRepeats } from "./surface-shader.ts";
 import { createDot, createSurfaceTexture, tintFor } from "./surface-textures.ts";
@@ -14,6 +16,9 @@ export type SurfaceMaterials = {
   walls: MeshStandardMaterial;
   ceiling: MeshStandardMaterial;
   load: (loadPicture: LoadPicture, onArrival: () => void) => () => void;
+  room: RoomInFloor;
+  canReflect: boolean;
+  reflect: (isOn: boolean) => void;
   dispose: () => void;
 };
 
@@ -53,11 +58,22 @@ export function makeSurfaceMaterials(kinds: RoomKind[]): SurfaceMaterials {
   const walls = cover("plaster", WHITE, { vertexColors: true, shadowSide: DoubleSide });
   drawRisen(walls.material);
   const coverings = [...floors, ceiling, walls];
+  const room = createRoomInFloor();
+  const switches = floors
+    .filter(({ name }) => SURFACES[name].reflects > 0)
+    .map(({ name, material }) => letReflect(material, SURFACES[name].reflects, room));
 
   return {
     floor: (kind) => findFloor(floors, kind),
     walls: walls.material,
     ceiling: ceiling.material,
+    room,
+    canReflect: switches.length > 0,
+    reflect: (isOn) => {
+      for (const switchReflection of switches) {
+        switchReflection(isOn);
+      }
+    },
     load: (loadPicture, onArrival) =>
       loadTextures(new Set(coverings.map(({ name }) => name)), loadPicture, (name, part, texture) => {
         owned.add(texture);

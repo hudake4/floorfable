@@ -25,8 +25,11 @@ jobs:
         with:
           node-version: 26
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            services/catalog/package-lock.json
       - id: install
-        run: npm ci
+        run: npm ci && npm ci --prefix services/catalog --ignore-scripts
       - name: Code rules
         run: npm run lint:code
       - name: No comments

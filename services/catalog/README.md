@@ -130,6 +130,6 @@ Set `TEST_DATABASE_URL` to use another PostgreSQL. One test needs a real S3 stor
 
 `test/fixtures` holds real listings and pages from every store. A page is saved as JSON with its HTML in `html`. Database changes go in a new migration in [`src/migrations`](./src/migrations); never edit one that has been released.
 
-The code follows the repo's rules: run `npm run lint` in the root. The reasons behind it are in the [design notes](../../docs/design-notes.md#the-furniture-catalog).
+The code follows the repo's rules: run `npm run lint` in the root, after `npm ci` in both places, because some rules need the types of this service's packages. The reasons behind it are in the [design notes](../../docs/design-notes.md#the-furniture-catalog).
 
 Settings are listed in [`.env.example`](./.env.example).

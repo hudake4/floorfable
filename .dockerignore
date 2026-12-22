@@ -8,4 +8,4 @@
 !src
 public/pdfjs
 !services/catalog/src/contract.ts
-!services/catalog/src/types.ts
+!services/catalog/src/rooms.ts

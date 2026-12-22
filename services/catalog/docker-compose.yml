@@ -25,7 +25,6 @@ services:
       timeout: 3s
       retries: 20
 
-  # RustFS runs as user 10001, which can't write to a new volume until it owns it.
   rustfs-permissions:
     image: alpine:3
     restart: "no"
@@ -60,7 +59,6 @@ services:
   worker:
     <<: *service
     command: ["node", "dist/worker-main.js"]
-    # Long enough to finish the batch being saved.
     stop_grace_period: 30s
     environment:
       <<: *database

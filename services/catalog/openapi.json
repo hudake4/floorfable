@@ -67,7 +67,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "pattern": "^\\d{1,9}(\\.\\d+)?$"
+              "pattern": "^\\d{1,9}(?:\\.\\d+)?$"
             }
           },
           {
@@ -76,7 +76,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "pattern": "^\\d{1,9}(\\.\\d+)?$"
+              "pattern": "^\\d{1,9}(?:\\.\\d+)?$"
             }
           },
           {
@@ -86,7 +86,7 @@
             "description": "In centimetres.",
             "schema": {
               "type": "string",
-              "pattern": "^\\d{1,9}(\\.\\d+)?$"
+              "pattern": "^\\d{1,9}(?:\\.\\d+)?$"
             }
           },
           {
@@ -96,7 +96,7 @@
             "description": "In centimetres.",
             "schema": {
               "type": "string",
-              "pattern": "^\\d{1,9}(\\.\\d+)?$"
+              "pattern": "^\\d{1,9}(?:\\.\\d+)?$"
             }
           },
           {
@@ -106,7 +106,7 @@
             "description": "In centimetres.",
             "schema": {
               "type": "string",
-              "pattern": "^\\d{1,9}(\\.\\d+)?$"
+              "pattern": "^\\d{1,9}(?:\\.\\d+)?$"
             }
           },
           {

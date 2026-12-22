@@ -58,7 +58,7 @@ One convention everywhere: **width** is left to right seen from the front, **dep
 
 The service works in centimetres. Each option also carries `sceneSize` in metres, `x` = width, `y` = height, `z` = depth, which is what the app's 3D scene uses.
 
-Sizes belong to an **option**, not a product: a sofa at 72″ and 88″ is two different objects. They come from, in order: markup for that option, the option's own name (`Sofa 88"`, `5' x 8'`), text about that option, then text that holds for all options. The reader ([`dimensions.ts`](./src/dimensions.ts)) would rather say nothing than guess:
+Sizes belong to an **option**, not a product: a sofa at 72″ and 88″ is two different objects. They come from, in order: markup for that option, the option's own name (`Sofa 88"`, `5' x 8'`), text about that option, then text that holds for all options. The reader ([`src/dimensions`](./src/dimensions)) would rather say nothing than guess:
 
 - On a product page it only reads the description, the parts marked as dimensions, and what is under a "Dimensions" heading. Styles, other products and shared questions are left out.
 - It skips parts (seat, arm, drawer, box, chaise), and gives nothing when mentions disagree.
@@ -92,7 +92,7 @@ Size, price, currency and stock are judged **on the same option**: `inStock=true
 
 ### The contract
 
-[`contract.ts`](./src/contract.ts) describes every answer once, with Zod. `openapi.json` is generated from it (`npm run openapi`), and the app's client in `src/server/catalog/client.ts` checks answers with it.
+[`contract.ts`](./src/contract.ts) describes every answer once, with Zod. `openapi.json` is generated from it (`npm run openapi`, then `npm run lint:fix` in the root of the repo to format it), and the app's client in `src/server/catalog/client.ts` checks answers with it.
 
 ## Reading stores safely
 
@@ -103,7 +103,20 @@ Size, price, currency and stock are judged **on the same option**: `inStock=true
 
 ## Adding a store
 
-Add it to [`sources.json`](./sources.json). `shopify` stores are read through `/products.json`; `sitemap` stores through their sitemap and schema.org markup. The settings are described in [`config.ts`](./src/config.ts). Try it with `npm run scrape -- --source <id>`, then look at its coverage. Taking a store out, or setting `"enabled": false`, archives its products.
+Add it to [`sources.json`](./sources.json). `shopify` stores are read through `/products.json`; `sitemap` stores through their sitemap and schema.org markup. Try it with `npm run scrape -- --source <id>`, then look at its coverage. Taking a store out, or setting `"enabled": false`, archives its products.
+
+| Setting | |
+| --- | --- |
+| `id`, `name`, `type`, `baseUrl` | Required. The id is lower-case letters, numbers and dashes. |
+| `enabled` | `false` stops reading the store and archives its products. Homes that use them still open. |
+| `imageRightsConfirmed` | Someone has checked that we may keep copies of this store's pictures. Off by default. |
+| `currency` | For prices that don't say. `USD` by default. |
+| `defaultUnit` | For sizes that don't say: `in` (default) or `cm`. |
+| `detailPages` | Open products' own pages for sizes the listing lacks. Slower: one request per product. |
+| `maxDetailPages` | The most of those pages per run (150), so a big store fills in over several runs. |
+| `sitemaps` | `sitemap` stores only. `/sitemap.xml` by default. |
+| `productUrlPattern` | `sitemap` stores only: a regular expression that product addresses match. `/products?/` by default. |
+| `maxPages` | `sitemap` stores only: the most product pages to read in a run (2000). |
 
 ## Developing
 
@@ -115,6 +128,8 @@ npm run openapi      # after changing contract.ts
 
 Set `TEST_DATABASE_URL` to use another PostgreSQL. One test needs a real S3 store and is skipped without it: set `S3_TEST_ENDPOINT`, `S3_TEST_ACCESS_KEY` and `S3_TEST_SECRET_KEY`.
 
-`test/fixtures` holds real listings and pages from every store. Database changes go in a new numbered file in `migrations/`; never edit one that has been released.
+`test/fixtures` holds real listings and pages from every store. A page is saved as JSON with its HTML in `html`. Database changes go in a new migration in [`src/migrations`](./src/migrations); never edit one that has been released.
+
+The code follows the repo's rules: run `npm run lint` in the root. The reasons behind it are in the [design notes](../../docs/design-notes.md#the-furniture-catalog).
 
 Settings are listed in [`.env.example`](./.env.example).

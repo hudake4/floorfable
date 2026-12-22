@@ -1,121 +1,101 @@
-/** Reads robots.txt the way RFC 9309 describes. */
+import { hasText } from "./has-text.ts";
+import { matchesPattern } from "./robots-pattern.ts";
+
+type Rule = { allow: boolean; path: string };
+type AgentGroup = { agents: string[]; rules: Rule[]; delayMs: number | null };
+type Line = { field: string; value: string };
 
 const MAX_CRAWL_DELAY_MS = 30_000;
 
-type Rule = {
-  allow: boolean;
-  path: string;
-};
-
-/**
- * Whether a path starts with a pattern, where `*` stands for anything and a final `$` for the end of the path.
- * Taking the earliest place each piece fits is always right, so this never backtracks and a hostile pattern costs nothing.
- */
-export function matchesPattern(pattern: string, path: string): boolean {
-  const anchored = pattern.endsWith("$");
-  const pieces = (anchored ? pattern.slice(0, -1) : pattern).split("*");
-  const first = pieces.shift()!;
-  if (!path.startsWith(first)) {
-    return false;
-  }
-  if (pieces.length === 0) {
-    return !anchored || path.length === first.length;
-  }
-
-  let at = first.length;
-  const last = anchored ? pieces.pop()! : null;
-  for (const piece of pieces) {
-    const found = path.indexOf(piece, at);
-    if (found === -1) {
-      return false;
-    }
-    at = found + piece.length;
-  }
-  return last === null || (path.length - last.length >= at && path.endsWith(last));
-}
-
 export class Robots {
-  private readonly rules: Rule[];
-  readonly crawlDelayMs: number;
+  static readonly allowAll = new Robots([], 0);
+  static readonly denyAll = new Robots([{ allow: false, path: "/" }], 0);
 
-  constructor(rules: Rule[], crawlDelayMs: number) {
+  readonly crawlDelayMs: number;
+  private readonly rules: readonly Rule[];
+
+  constructor(rules: readonly Rule[], crawlDelayMs: number) {
     this.rules = rules;
     this.crawlDelayMs = crawlDelayMs;
   }
 
-  static allowAll = new Robots([], 0);
-  static denyAll = new Robots([{ allow: false, path: "/" }], 0);
+  static parse(text: string, product: string): Robots {
+    const groups = readGroups(text);
+    const wanted = closestAgent(groups, product.toLowerCase());
+    const chosen = groups.filter(({ agents }) => agents.includes(wanted));
+    const delayMs = chosen.map((group) => group.delayMs).find((delay) => delay !== null) ?? 0;
+    return new Robots(
+      chosen.flatMap(({ rules }) => rules),
+      Math.min(delayMs, MAX_CRAWL_DELAY_MS),
+    );
+  }
 
-  /** The rule with the longest matching pattern wins, and an allow beats a disallow of the same length. */
   allows(pathAndQuery: string): boolean {
     let winner: Rule | null = null;
     for (const rule of this.rules) {
-      if (
-        winner &&
-        (rule.path.length < winner.path.length || (rule.path.length === winner.path.length && !rule.allow))
-      ) {
-        continue;
-      }
-      if (matchesPattern(rule.path, pathAndQuery)) {
+      if ((winner === null || beats(rule, winner)) && matchesPattern(rule.path, pathAndQuery)) {
         winner = rule;
       }
     }
-    return winner ? winner.allow : true;
+    return winner?.allow ?? true;
   }
+}
 
-  /** `product` is our name in a User-agent line, such as "FloorfableCatalogBot". */
-  static parse(text: string, product: string): Robots {
-    type Group = { agents: string[]; rules: Rule[]; delay: number | null };
-    const groups: Group[] = [];
-    let current: Group | null = null;
-    let readingAgents = false;
+function beats(rule: Rule, winner: Rule): boolean {
+  return rule.path.length > winner.path.length || (rule.path.length === winner.path.length && rule.allow);
+}
 
-    for (const line of text.replace(/^﻿/, "").split(/\r\n?|\n/)) {
-      const [name, ...rest] = line.replace(/#.*/, "").split(":");
-      const field = name?.trim().toLowerCase();
-      const value = rest.join(":").trim();
-      if (!field) {
-        continue;
+function closestAgent(groups: readonly AgentGroup[], us: string): string {
+  const names = groups.flatMap(({ agents }) => agents).filter((agent) => agent !== "*" && us.startsWith(agent));
+  const longest = Math.max(0, ...names.map((name) => name.length));
+  return longest > 0 ? us.slice(0, longest) : "*";
+}
+
+function readGroups(text: string): AgentGroup[] {
+  const groups: AgentGroup[] = [];
+  let previousField = "";
+  for (const { field, value } of readLines(text)) {
+    if (field === "user-agent") {
+      if (previousField !== "user-agent") {
+        groups.push({ agents: [], rules: [], delayMs: null });
       }
-      if (field === "user-agent") {
-        if (!current || !readingAgents) {
-          groups.push((current = { agents: [], rules: [], delay: null }));
-        }
-        // "FloorfableCatalogBot/1.0" names us as well as "FloorfableCatalogBot" does.
-        current.agents.push(value === "*" ? "*" : (/^[a-z_-]+/i.exec(value)?.[0] ?? "").toLowerCase());
-        readingAgents = true;
-        continue;
-      }
-      if (field === "allow" || field === "disallow") {
-        readingAgents = false;
-        // An empty Disallow means "everything is fine".
-        if (value) {
-          current?.rules.push({
-            allow: field === "allow",
-            path: value.startsWith("*") ? value : value.replace(/^\/?/, "/"),
-          });
-        }
-      } else if (field === "crawl-delay") {
-        readingAgents = false;
-        const seconds = Number(value);
-        if (current && value && Number.isFinite(seconds) && seconds >= 0) {
-          current.delay = seconds * 1000;
-        }
-      }
+      groups.at(-1)?.agents.push(agentName(value));
+    } else {
+      applyLine(groups.at(-1), { field, value });
     }
-
-    // A group is ours if its name is the start of our name. The longest such name is the most specific.
-    const us = product.toLowerCase();
-    const longest = Math.max(
-      0,
-      ...groups.flatMap((g) => g.agents.filter((a) => a !== "*" && us.startsWith(a)).map((a) => a.length)),
-    );
-    const wanted = longest > 0 ? us.slice(0, longest) : "*";
-    const chosen = groups.filter((g) => g.agents.includes(wanted));
-    const delay = chosen.map((g) => g.delay).find((d) => d !== null) ?? 0;
-    return new Robots(
-      chosen.flatMap((g) => g.rules),
-      Math.min(delay, MAX_CRAWL_DELAY_MS),
-    );
+    previousField = field;
   }
+  return groups;
+}
+
+function readLines(text: string): Line[] {
+  const lines = text.replace(/^﻿/u, "").split(/\r\n?|\n/u);
+  return lines.flatMap((line) => {
+    const [name = "", ...rest] = line.replace(/#.*/u, "").split(":");
+    const field = name.trim().toLowerCase();
+    return ["user-agent", "allow", "disallow", "crawl-delay"].includes(field)
+      ? [{ field, value: rest.join(":").trim() }]
+      : [];
+  });
+}
+
+function agentName(value: string): string {
+  return value === "*" ? "*" : (/^[a-z_-]+/iu.exec(value)?.[0] ?? "").toLowerCase();
+}
+
+function applyLine(group: AgentGroup | undefined, { field, value }: Line): void {
+  if (!group || !hasText(value)) {
+    return;
+  }
+  if (field === "crawl-delay") {
+    const seconds = Number(value);
+    if (Number.isFinite(seconds) && seconds >= 0) {
+      group.delayMs = seconds * 1000;
+    }
+    return;
+  }
+  group.rules.push({
+    allow: field === "allow",
+    path: value.startsWith("*") ? value : value.replace(/^\/?/u, "/"),
+  });
 }

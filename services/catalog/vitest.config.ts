@@ -3,7 +3,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     include: ["src/**/*.test.ts", "test/**/*.test.ts"],
-    globalSetup: "test/postgres.ts",
+    globalSetup: "test/support/postgres.ts",
     testTimeout: 30_000,
     hookTimeout: 120_000,
   },

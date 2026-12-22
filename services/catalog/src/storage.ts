@@ -10,76 +10,82 @@ import {
 
 import type { StorageConfig } from "./config.ts";
 
-/** Where our copies of pictures live. Anything that speaks S3 will do; RustFS is what we run ourselves. */
 export type ImageStorage = {
-  put(key: string, body: Buffer, contentType: string): Promise<void>;
+  put: (key: string, body: Buffer, contentType: string) => Promise<void>;
 };
+
+const CORS_MAX_AGE_SECONDS = 86_400;
 
 export class S3Storage implements ImageStorage {
   private readonly client: S3Client;
   private readonly config: StorageConfig;
 
   constructor(config: StorageConfig) {
+    const { endpoint, region, accessKeyId, secretAccessKey } = config;
     this.config = config;
     this.client = new S3Client({
-      endpoint: config.endpoint,
-      region: config.region,
-      // With an endpoint of our own there is no DNS entry per bucket.
-      forcePathStyle: config.endpoint !== undefined,
-      credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
+      region,
+      credentials: { accessKeyId, secretAccessKey },
+      ...(endpoint === null ? {} : { endpoint, forcePathStyle: true }),
     });
   }
 
-  /** Creates the bucket if needed, lets anyone read the pictures, and lets other sites load them into WebGL. */
-  async prepareBucket() {
-    const { bucket: Bucket, corsOrigins } = this.config;
-    try {
-      await this.client.send(new HeadBucketCommand({ Bucket }));
-    } catch (error) {
-      if (!(error instanceof S3ServiceException) || error.$metadata.httpStatusCode !== 404) {
-        throw error;
-      }
-      await this.client.send(new CreateBucketCommand({ Bucket }));
-    }
-    await this.client.send(
-      new PutBucketCorsCommand({
-        Bucket,
-        CORSConfiguration: {
-          CORSRules: [
-            {
-              AllowedMethods: ["GET", "HEAD"],
-              AllowedOrigins: corsOrigins,
-              AllowedHeaders: ["*"],
-              ExposeHeaders: ["ETag"],
-              MaxAgeSeconds: 86_400,
-            },
-          ],
-        },
-      }),
-    );
-    const Policy = JSON.stringify({
-      Version: "2012-10-17",
-      Statement: [
-        { Effect: "Allow", Principal: "*", Action: ["s3:GetObject"], Resource: [`arn:aws:s3:::${Bucket}/images/*`] },
-      ],
-    });
-    await this.client.send(new PutBucketPolicyCommand({ Bucket, Policy }));
+  async prepareBucket(): Promise<void> {
+    await this.createBucketIfMissing();
+    await this.allowOtherSites();
+    await this.allowPublicReading();
   }
 
-  async put(Key: string, Body: Buffer, ContentType: string) {
-    // The key holds the picture's fingerprint, so what is behind it never changes.
+  async put(key: string, body: Buffer, contentType: string): Promise<void> {
     await this.client.send(
       new PutObjectCommand({
         Bucket: this.config.bucket,
-        Key,
-        Body,
-        ContentType,
+        Key: key,
+        Body: body,
+        ContentType: contentType,
         CacheControl: "public, max-age=31536000, immutable",
       }),
     );
   }
 
-  close() {
+  close(): void {
     this.client.destroy();
+  }
+
+  private async createBucketIfMissing(): Promise<void> {
+    const target = { Bucket: this.config.bucket };
+    try {
+      await this.client.send(new HeadBucketCommand(target));
+    } catch (error) {
+      if (!(error instanceof S3ServiceException) || error.$metadata.httpStatusCode !== 404) {
+        throw error;
+      }
+      await this.client.send(new CreateBucketCommand(target));
+    }
+  }
+
+  private async allowOtherSites(): Promise<void> {
+    const rule = {
+      AllowedMethods: ["GET", "HEAD"],
+      AllowedOrigins: this.config.corsOrigins,
+      AllowedHeaders: ["*"],
+      ExposeHeaders: ["ETag"],
+      MaxAgeSeconds: CORS_MAX_AGE_SECONDS,
+    };
+    await this.client.send(
+      new PutBucketCorsCommand({ Bucket: this.config.bucket, CORSConfiguration: { CORSRules: [rule] } }),
+    );
+  }
+
+  private async allowPublicReading(): Promise<void> {
+    const { bucket } = this.config;
+    const statement = {
+      Effect: "Allow",
+      Principal: "*",
+      Action: ["s3:GetObject"],
+      Resource: [`arn:aws:s3:::${bucket}/images/*`],
+    };
+    const policy = JSON.stringify({ Version: "2012-10-17", Statement: [statement] });
+    await this.client.send(new PutBucketPolicyCommand({ Bucket: bucket, Policy: policy }));
   }
 }

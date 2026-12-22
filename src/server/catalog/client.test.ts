@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ROOMS } from "../../../services/catalog/src/types.ts";
+import { ROOMS } from "../../../services/catalog/src/rooms.ts";
 import { itemAt } from "../../lib/item-at.ts";
 import { roomKindSchema } from "../../lib/plan/schema.ts";
 import { findFurniture, searchFurniture } from "./client.ts";

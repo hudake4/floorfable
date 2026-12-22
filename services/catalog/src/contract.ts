@@ -1,15 +1,9 @@
 import { z } from "zod";
 
-/**
- * What the API promises its callers. The app's client reads answers with these same schemas and `openapi.json` is made
- * from them, so there is one description of the contract. This file imports nothing else from the service on purpose.
- */
-
 export const MAX_LIMIT = 100;
 export const DEFAULT_LIMIT = 24;
 export const MAX_OFFSET = 10_000;
 
-/** Sizes as a person would say them. */
 export const dimensionsSchema = z.object({
   widthCm: z.number().positive().describe("Left to right, seen from the front. For beds and chaises, the narrow side."),
   depthCm: z.number().positive().describe("Front to back. For beds and chaises, head to foot."),
@@ -17,7 +11,6 @@ export const dimensionsSchema = z.object({
   heightIsNominal: z.boolean().describe("True when a flat item's thickness wasn't stated and a stand-in was used."),
 });
 
-/** The same size as the 3D scene wants it: metres, with y up, matching `src/lib/plan/build.ts` in the app. */
 export const sceneSizeSchema = z.object({
   x: z.number().positive().describe("Width in metres."),
   y: z.number().positive().describe("Height in metres."),
@@ -78,54 +71,54 @@ export const productListSchema = z.object({
 });
 export const productResponseSchema = z.object({ product: productSchema });
 
-export const categoriesSchema = z.object({
-  categories: z.array(
-    z.object({
-      slug: z.string(),
-      label: z.string(),
-      group: z.string(),
-      rooms: z.array(z.string()),
-      count: z.number().int(),
-    }),
-  ),
-  groups: z.array(z.object({ slug: z.string(), label: z.string(), count: z.number().int() })),
+const count = z.number().int();
+
+const categorySchema = z.object({
+  slug: z.string(),
+  label: z.string(),
+  group: z.string(),
+  rooms: z.array(z.string()),
+  count,
 });
+const groupSchema = z.object({ slug: z.string(), label: z.string(), count });
+
+export const categoriesSchema = z.object({ categories: z.array(categorySchema), groups: z.array(groupSchema) });
 
 export const runSchema = z.object({
   startedAt: z.iso.datetime(),
   finishedAt: z.iso.datetime().nullable(),
   status: z.enum(["running", "success", "partial", "failed"]),
-  seen: z.number().int(),
-  saved: z.number().int(),
-  skipped: z.number().int(),
-  archived: z.number().int(),
-  sized: z.number().int(),
+  seen: count,
+  saved: count,
+  skipped: count,
+  archived: count,
+  sized: count,
   error: z.string().nullable(),
 });
 
-export const sourcesSchema = z.object({
-  sources: z.array(
-    z.object({
-      id: z.string(),
-      name: z.string(),
-      type: z.string(),
-      baseUrl: z.string(),
-      enabled: z.boolean(),
-      running: z.boolean(),
-      nextRunAt: z.iso.datetime().nullable(),
-      lastSuccessAt: z.iso.datetime().nullable(),
-      lastRun: runSchema.nullable(),
-      coverage: z.object({
-        published: z.number().int(),
-        staged: z.number().int(),
-        archived: z.number().int(),
-        stagedBecause: z
-          .record(z.string(), z.number().int())
-          .describe("How many staged products lack each thing. One product can lack several."),
-      }),
-    }),
-  ),
+const coverageSchema = z.object({
+  published: count,
+  staged: count,
+  archived: count,
+  stagedBecause: z
+    .record(z.string(), count)
+    .describe("How many staged products lack each thing. One product can lack several."),
 });
+
+const sourceSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  type: z.string(),
+  baseUrl: z.string(),
+  enabled: z.boolean(),
+  running: z.boolean(),
+  nextRunAt: z.iso.datetime().nullable(),
+  lastSuccessAt: z.iso.datetime().nullable(),
+  lastRun: runSchema.nullable(),
+  coverage: coverageSchema,
+});
+
+export const sourcesSchema = z.object({ sources: z.array(sourceSchema) });
 
 export const refreshSchema = z.object({ queued: z.array(z.string()) });
 export const errorSchema = z.object({ error: z.string() });
@@ -137,29 +130,18 @@ export type ProductList = z.infer<typeof productListSchema>;
 export type Categories = z.infer<typeof categoriesSchema>;
 export type Sources = z.infer<typeof sourcesSchema>;
 
-// ---- What callers may ask ----
-
-const flag = z.enum(["true", "false", "1", "0"]).transform((v) => v === "true" || v === "1");
+const flag = z.enum(["true", "false", "1", "0"]).transform((given) => given === "true" || given === "1");
 const amount = z
   .string()
-  .regex(/^\d{1,9}(\.\d+)?$/, "Use a positive number")
+  .regex(/^\d{1,9}(?:\.\d+)?$/u, "Use a positive number")
   .transform(Number);
 const whole = z
   .string()
-  .regex(/^\d{1,9}$/, "Use a whole number")
+  .regex(/^\d{1,9}$/u, "Use a whole number")
   .transform(Number);
 const list = z
   .string()
-  .transform((v) =>
-    [
-      ...new Set(
-        v
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean),
-      ),
-    ].sort(),
-  )
+  .transform((given) => namesIn(given))
   .pipe(z.array(z.string()).min(1, "Name at least one, or leave it out").max(50));
 
 export const listQuerySchema = z
@@ -183,7 +165,7 @@ export const listQuerySchema = z
     currency: z
       .string()
       .length(3)
-      .transform((v) => v.toUpperCase()),
+      .transform((code) => code.toUpperCase()),
     sort: z.enum(["relevance", "newest", "price_asc", "price_desc", "name"]),
     limit: whole.pipe(z.number().int().min(1).max(MAX_LIMIT)),
     offset: whole.pipe(z.number().int().max(MAX_OFFSET)),
@@ -192,3 +174,8 @@ export const listQuerySchema = z
   .strict();
 
 export type ListQuery = z.infer<typeof listQuerySchema>;
+
+function namesIn(given: string): string[] {
+  const names = given.split(",").map((name) => name.trim());
+  return [...new Set(names)].filter(Boolean).toSorted();
+}

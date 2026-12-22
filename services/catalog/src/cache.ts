@@ -1,23 +1,14 @@
-/**
- * Remembers answers for a short while. Entries go stale by age alone, so every copy of the API catches up with the
- * database within the time limit without having to be told. The interface is asynchronous and holds plain data so that
- * a shared cache such as Valkey can stand in for this one.
- */
-
-export type CachedAnswer = {
-  body: string;
-  etag: string;
-  /** When it was made, in milliseconds since 1970. */
-  madeAt: number;
-};
+export type CachedAnswer = { body: string; etag: string; madeAt: number };
 
 export type ResponseCache = {
-  get(key: string): Promise<CachedAnswer | null>;
-  set(key: string, answer: CachedAnswer, ttlMs: number): Promise<void>;
+  get: (key: string) => CachedAnswer | null | Promise<CachedAnswer | null>;
+  set: (key: string, answer: CachedAnswer, ttlMs: number) => unknown;
 };
 
+type Entry = { answer: CachedAnswer; expiresAt: number };
+
 export class MemoryCache implements ResponseCache {
-  private readonly entries = new Map<string, { answer: CachedAnswer; expiresAt: number }>();
+  private readonly entries = new Map<string, Entry>();
   private readonly maxEntries: number;
   private readonly now: () => number;
 
@@ -26,28 +17,32 @@ export class MemoryCache implements ResponseCache {
     this.now = now;
   }
 
-  async get(key: string) {
+  get(key: string): CachedAnswer | null {
     const entry = this.entries.get(key);
-    if (!entry) {
+    if (!entry || entry.expiresAt <= this.now()) {
+      this.entries.delete(key);
       return null;
     }
-    this.entries.delete(key);
-    if (entry.expiresAt <= this.now()) {
-      return null;
-    }
-    // Putting it back moves it to the end, so the first entry is always the one unused for longest.
-    this.entries.set(key, entry);
+    this.keepAsNewest(key, entry);
     return entry.answer;
   }
 
-  async set(key: string, answer: CachedAnswer, ttlMs: number) {
-    if (ttlMs <= 0) {
-      return;
+  set(key: string, answer: CachedAnswer, ttlMs: number): void {
+    if (ttlMs > 0) {
+      this.keepAsNewest(key, { answer, expiresAt: this.now() + ttlMs });
+      this.dropOldest();
     }
+  }
+
+  private keepAsNewest(key: string, entry: Entry): void {
     this.entries.delete(key);
-    this.entries.set(key, { answer, expiresAt: this.now() + ttlMs });
-    if (this.entries.size > this.maxEntries) {
-      this.entries.delete(this.entries.keys().next().value!);
+    this.entries.set(key, entry);
+  }
+
+  private dropOldest(): void {
+    const [oldest] = this.entries.keys();
+    if (this.entries.size > this.maxEntries && oldest !== undefined) {
+      this.entries.delete(oldest);
     }
   }
 }

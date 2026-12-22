@@ -241,6 +241,54 @@ Code comments aren't allowed in this repo. These are the reasons that names and 
 - **Only a frame that came right after another is timed.** A gap usually means nothing moved. If nothing is drawn for two screen refreshes, the view has gone quiet and the next frame doesn't count.
 - **Quality is judged on 40 frames,** enough that a few slow ones after loading can't tip it. Frames over 25 ms, below 40 a second, make turning and walking look jerky.
 
+## The furniture catalog
+
+These are about `services/catalog`. What it does is in [its README](../services/catalog/README.md).
+
+### Talking to stores
+
+- **Addresses are checked as part of connecting** (`src/net.ts`). A store controls its links, redirects and DNS, and any of them could point at our own network or a cloud's metadata service. Checking a name before connecting would let it change its answer in between.
+- **A 401 or 403 for `robots.txt` means stay out, and a server error means we can't know.** Any other missing file allows everything. A failure isn't remembered, so the next run tries again.
+- **Matching a `robots.txt` pattern never backtracks** (`src/robots-pattern.ts`), so a hostile pattern costs nothing.
+- **A 200 without any addresses isn't an empty shop.** "Checking your browser" pages look like that.
+- **Being refused says nothing about a product,** so its page isn't marked as looked at.
+
+### Sizes and categories
+
+- **Raise `PARSER_VERSION` when a change could give a different size.** Otherwise sizes from the older reader stay.
+- **A listing without a size doesn't erase one found on the product's page.** Only reading the page again does.
+- **A size counts for an option only if it is about that option or all options share it.** Options of different lengths can still share a height, and a sofa stays as deep as it gets longer.
+- **Two bare numbers are read with the longer one as the width,** or as the depth of something you lie on, because the text doesn't say which side is the front.
+- **The height of a sofa's back is used when no other height is given,** because that is how tall it stands.
+- **The rule whose match ends last names the product** (`src/taxonomy`). In English the last noun names the thing: a "table lamp" is a lamp. The earlier rule wins a tie, which is how "coffee table" beats "table", so keep specific rules first.
+- **Tags are ignored.** Stores tag pillows "Sofas" so that people find them there.
+- **A price of zero means no price.** Stores print 0.00 for things you configure first.
+
+### Keeping it straight
+
+- **A run left open by a dead worker is closed only when its store is claimed again,** so a live run is never mistaken for a dead one.
+- **A lease's token goes up each time it changes hands,** and every write checks it. That is what stops a slow worker from overwriting a newer one.
+- **The publication gate runs in the transaction that made the change, with the products locked.** Otherwise two workers could publish different halves of an update.
+- **Products are always locked before their pictures,** so mirroring can't deadlock with a run saving the same product.
+- **`published` is never cleared,** so a home saved with a product still opens after the store drops it.
+- **Size, price and stock are on the same row** (`product_variants`), so filters always judge the same option.
+- **Taking a picture moves its next attempt into the future.** That keeps other workers off it, and frees it if the worker dies.
+- **Pictures are re-encoded,** which drops anything hidden in them, and named by their fingerprint, so what is behind an address never changes.
+
+### Answering
+
+- **Kept answers go stale by age alone,** so every copy of the API catches up without being told. `Age` counts the time in our cache towards the caller's two minutes.
+- **Answers are `private`** because they need a token.
+- **Without a token, requests from browsers are refused.** Any website can make a visitor's browser call their own computer.
+- **`src/contract.ts` imports nothing else from the service,** because the app's build includes only that file, and `src/rooms.ts` for a test.
+
+### Running it
+
+- **One image runs the API, the worker and the migrations** (`dist/api-main.js`, `dist/worker-main.js` and `dist/migrate-main.js`).
+- **Migrations are TypeScript,** because the comment check refuses files it can't read, such as SQL.
+- **`rustfs-permissions` runs first** because RustFS is user 10001, which can't write to a new volume until it owns it.
+- **The worker gets 30 seconds to stop,** enough to finish the batch being saved.
+
 ## Building and releasing
 
 - **`NEXT_OUTPUT=standalone` is only set in the Dockerfile.** `npm start` doesn't work with that output.

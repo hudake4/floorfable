@@ -17,6 +17,23 @@ export function placePiece(wall: Wall, piece: WallPiece) {
 }
 
 /**
+ * Lays texture positions over the walls in metres, from each corner's place in the home and not from
+ * its block. A picture then runs unbroken across the blocks around a door or window, at the same scale.
+ */
+function layInMeters(shape: THREE.BufferGeometry): THREE.BufferGeometry {
+  const [at, facing] = [shape.getAttribute("position"), shape.getAttribute("normal")];
+  const uv = shape.getAttribute("uv") as THREE.BufferAttribute;
+  for (let i = 0; i < at.count; i++) {
+    const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
+    const up = facing.getY(i);
+    // Upright sides run along the wall and up it. Tops and undersides lie flat on the plan.
+    if (Math.abs(up) > 0.5) uv.setXY(i, x, up > 0 ? -z : z);
+    else uv.setXY(i, x * facing.getZ(i) - z * facing.getX(i), y);
+  }
+  return shape;
+}
+
+/**
  * Every solid part of every wall as one shape. The graphics card then draws the walls in one
  * go; as separate blocks with a material per side, they took hundreds.
  */
@@ -39,5 +56,5 @@ export function solidWalls(walls: Wall[]): THREE.BufferGeometry {
   if (blocks.length === 0) return new THREE.BufferGeometry();
   const merged = mergeGeometries(blocks);
   blocks.forEach((block) => block.dispose());
-  return merged;
+  return layInMeters(merged);
 }

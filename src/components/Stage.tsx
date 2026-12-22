@@ -5,17 +5,17 @@ import { Canvas, invalidate, useFrame, useThree } from "@react-three/fiber";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import * as THREE from "three";
 import { wallPieces, WALL_HEIGHT, type Plan, type Room, type Spot, type Wall } from "../lib/plan/build.ts";
-import type { RoomKind } from "../lib/plan/schema.ts";
 import { findRoof } from "../lib/plan/roof.ts";
 import { formatArea, type Units } from "../lib/plan/units.ts";
 import { placePiece, solidWalls } from "../lib/plan/wall-geometry.ts";
 import { findBarriers, findStart, forward, step } from "../lib/plan/walk.ts";
 import { daylight, sunAt, sunDirection, type SunSettings } from "../lib/sun.ts";
+import { Ambient, RoomLight } from "./RoomLight.tsx";
+import { useSurfaces } from "./useSurfaces.ts";
 
 const MAT = "#1e5a4e";
 const MAT_LINE = "#4b8a7a";
 const SKY = "#cfe2e8";
-const FOAM = "#f4f6f1";
 const EYE_HEIGHT = 1.6;
 const WALK_SPEED = 2.2;
 const TURN_SPEED = 1.8;
@@ -32,7 +32,7 @@ export function Stage({ plan, mode, units, sun, onLeaveWalk }: Props) {
   return (
     <>
       <Canvas shadows="percentage" dpr={[1, 2]} frameloop="demand" camera={{ fov: 40, near: 0.05, far: size * 12 }}>
-        {sun ? <Sunlight sun={sun} plan={plan} size={size} walking={walking} /> : <EvenLight walking={walking} />}
+        <RoomLight>{sun ? <Sunlight sun={sun} plan={plan} size={size} walking={walking} /> : <EvenLight walking={walking} />}</RoomLight>
         <Mat size={size} cell={units === "ft" ? 0.9144 : 1} />
         {sun && !walking && <NorthArrow plan={plan} facing={sun.facing} />}
         <Home plan={plan} walking={walking} />
@@ -71,18 +71,7 @@ function EvenLight({ walking }: { walking: boolean }) {
   return (
     <>
       <color attach="background" args={[walking ? SKY : MAT]} />
-      <hemisphereLight args={["#ffffff", walking ? "#f1ede4" : "#b9c4ba", walking ? 2.3 : 2]} />
-      <CornerLight color="#ffffff" intensity={0.8} />
-    </>
-  );
-}
-
-/** Shades walls by the way they face, so the corners between white walls can be seen. Casts no shadows. */
-function CornerLight({ color, intensity }: { color: string; intensity: number }) {
-  return (
-    <>
-      <directionalLight position={[1, 1.6, 0.4]} color={color} intensity={intensity} />
-      <directionalLight position={[-0.3, 0.6, -1]} color={color} intensity={intensity / 2} />
+      <Ambient light={{ color: "#ffffff", bounce: walking ? "#f1ede4" : "#b9c4ba", intensity: walking ? 2.3 : 2 }} corners={0.8} />
     </>
   );
 }
@@ -118,8 +107,7 @@ function Sunlight({ sun, plan, size, walking }: { sun: SunSettings; plan: Plan; 
     <>
       <color attach="background" args={[light.view]} />
       <fog attach="fog" args={[light.view, size * 6, size * 11]} />
-      <hemisphereLight args={[light.sky.color, light.sky.bounce, light.sky.intensity]} />
-      <CornerLight color={light.sky.color} intensity={light.sky.intensity * 0.3} />
+      <Ambient light={light.sky} corners={light.sky.intensity * 0.3} />
       <directionalLight
         ref={lamp}
         castShadow
@@ -188,12 +176,13 @@ function NorthArrow({ plan, facing }: { plan: Plan; facing: number }) {
 
 /** Kept apart so that moving the sun doesn't rebuild every wall. */
 const Home = memo(function Home({ plan, walking }: { plan: Plan; walking: boolean }) {
+  const surfaces = useSurfaces(plan.rooms);
   return (
     <>
       {plan.rooms.map((room, i) => (
-        <Floor key={i} room={room} ceiling={walking && room.kind !== "outdoor"} />
+        <Floor key={i} room={room} floor={surfaces.floor(room.kind)} ceiling={walking && room.kind !== "outdoor" ? surfaces.ceiling : null} />
       ))}
-      <Walls walls={plan.walls} />
+      <Walls walls={plan.walls} material={surfaces.walls} />
     </>
   );
 });
@@ -212,21 +201,17 @@ function Mat({ size, cell }: { size: number; cell: number }) {
   );
 }
 
-function Floor({ room, ceiling }: { room: Room; ceiling: boolean }) {
+/** The shape's texture positions are its corners in metres, so a board is the same width in every room and runs on through doorways. */
+function Floor({ room, floor, ceiling }: { room: Room; floor: THREE.Material; ceiling: THREE.Material | null }) {
   const shape = useMemo(() => new THREE.Shape(room.corners.map((c) => new THREE.Vector2(c.x, c.z))), [room]);
-  const texture = useMemo(() => floorTexture(room.kind), [room.kind]);
-  useEffect(() => () => texture.dispose(), [texture]);
-
   return (
     <>
-      <mesh rotation-x={Math.PI / 2} receiveShadow>
+      <mesh rotation-x={Math.PI / 2} material={floor} receiveShadow>
         <shapeGeometry args={[shape]} />
-        <meshStandardMaterial map={texture} side={THREE.DoubleSide} roughness={0.9} />
       </mesh>
       {ceiling && (
-        <mesh rotation-x={Math.PI / 2} position-y={WALL_HEIGHT}>
+        <mesh rotation-x={Math.PI / 2} position-y={WALL_HEIGHT} material={ceiling}>
           <shapeGeometry args={[shape]} />
-          <meshStandardMaterial color={FOAM} side={THREE.DoubleSide} />
         </mesh>
       )}
     </>
@@ -251,14 +236,12 @@ function LabelTracker({ rooms, labels }: { rooms: Room[]; labels: RefObject<HTML
   return null;
 }
 
-function Walls({ walls }: { walls: Wall[] }) {
+function Walls({ walls, material }: { walls: Wall[]; material: THREE.Material }) {
   const solid = useMemo(() => solidWalls(walls), [walls]);
   useEffect(() => () => solid.dispose(), [solid]);
   return (
     <>
-      <mesh geometry={solid} castShadow receiveShadow>
-        <meshStandardMaterial vertexColors roughness={0.95} shadowSide={THREE.DoubleSide} />
-      </mesh>
+      <mesh geometry={solid} material={material} castShadow receiveShadow />
       {/* Panes stay separate, so the ones further away are drawn first and show through the nearer ones. */}
       {walls.flatMap((wall, w) =>
         wallPieces(wall)
@@ -427,43 +410,6 @@ function TouchPad({ held }: { held: Set<string> }) {
       ))}
     </div>
   );
-}
-
-const TILED: RoomKind[] = ["bathroom", "kitchen", "laundry"];
-const PLAIN: Partial<Record<RoomKind, string>> = { garage: "#b9bdb8", outdoor: "#a9bf96", closet: "#d9cdb8" };
-
-/** Draws one square metre of flooring, which repeats across the room. */
-function floorTexture(kind: RoomKind): THREE.Texture {
-  const size = 256;
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
-  const ctx = canvas.getContext("2d")!;
-  const plain = PLAIN[kind];
-  if (plain) {
-    ctx.fillStyle = plain;
-    ctx.fillRect(0, 0, size, size);
-  } else if (TILED.includes(kind)) {
-    ctx.fillStyle = "#8fa9ae";
-    ctx.fillRect(0, 0, size, size);
-    const tile = size / 2;
-    ctx.fillStyle = "#c9d9db";
-    for (const x of [0, tile]) for (const y of [0, tile]) ctx.fillRect(x + 1, y + 1, tile - 2, tile - 2);
-  } else {
-    const boards = ["#d3ab78", "#cba16d", "#d8b283", "#c99c66", "#d1a873", "#d6af7f"];
-    const board = size / boards.length;
-    boards.forEach((color, i) => {
-      ctx.fillStyle = color;
-      ctx.fillRect(0, i * board, size, board);
-      ctx.fillStyle = "#a87f4f";
-      ctx.fillRect(0, i * board, size, 1);
-      ctx.fillRect((i * 97) % size, i * board, 1, board);
-    });
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
-  return texture;
 }
 
 /** The middle of a room by area, which suits L shapes better than averaging corners. */

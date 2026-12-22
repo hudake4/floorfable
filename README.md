@@ -32,6 +32,14 @@ To use a key, copy `.env.example` to `.env.local` and paste the key there. Never
 5. `src/lib/plan/build.ts` works out the real-world scale, squares up the walls, closes the corners and cuts the openings.
 6. `src/components/Stage.tsx` draws the result. `src/lib/plan/walk.ts` stops you walking through walls.
 
+## Materials
+
+`src/lib/materials.ts` picks a floor for each kind of room: tile in kitchens, bathrooms and laundries, concrete in garages, paving outdoors, and oak-look boards everywhere else. Walls and ceilings are light plaster. Everything is true to scale, so a board is the same width in every room.
+
+The materials are scans from [Poly Haven](https://polyhaven.com), free for any use. They're served by this app from `public/materials`, which lists every source in `SOURCES.md`, and add about 1.1 MB to the first visit for the sample apartment. Plain colours show until they arrive, and stay if they can't be loaded. A picture of a real room adds soft light that brings out their texture, and dims with the daylight.
+
+To swap a scan, change it in `src/lib/materials.ts`, run `node scripts/make-materials.ts`, and copy the average colour it prints back into that file.
+
 ## Sunlight
 
 The light is even by default. Switch on **Real sunlight** to see where the sun falls for any date, time and city, and press **Play the day** to watch it move. Set which way the top of the plan faces, or the sun will come in on the wrong side.

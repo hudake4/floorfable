@@ -1,5 +1,9 @@
+import type { z } from "zod";
+
 import type { ErrorReply } from "../lib/api-replies.ts";
 import { hasText } from "../lib/has-text.ts";
+import type { User } from "../lib/user.ts";
+import { currentUser } from "./auth.ts";
 import { ClaudeError } from "./claude-error.ts";
 import { UnreadableImageError } from "./image.ts";
 
@@ -13,11 +17,39 @@ export function fail(status: number, error: string): Response {
   return Response.json({ error } satisfies ErrorReply, { status });
 }
 
-export async function readUpload(request: Request, field: string): Promise<Upload | Response> {
-  if (isFromAnotherSite(request)) {
-    return fail(403, "Upload the plan from the Floorfable page.");
+export async function requireUser(request: Request): Promise<User | Response> {
+  const user = await currentUser(request.headers);
+  return user ?? fail(401, "Sign in to use your own floor plans and Fables.");
+}
+
+export async function requireUserOnThisSite(request: Request): Promise<User | Response> {
+  return isFromAnotherSite(request) ? fail(403, "Use Floorfable from its own page.") : requireUser(request);
+}
+
+export async function readJson<Output>(
+  request: Request,
+  schema: z.ZodType<Output>,
+  maxLength: number,
+): Promise<Output | Response> {
+  const text = await request.text();
+  if (text.length > maxLength) {
+    return fail(413, "That's too much to save in one go.");
   }
-  if (Number(request.headers.get("content-length") ?? 0) > MAX_UPLOAD_BYTES + FORM_OVERHEAD_BYTES) {
+  const parsed = schema.safeParse(parseJson(text));
+  return parsed.success ? parsed.data : fail(400, parsed.error.issues[0]?.message ?? "That wasn't understood.");
+}
+
+export function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+export async function readUpload(request: Request, field: string, extraBytes = 0): Promise<Upload | Response> {
+  const maxBytes = MAX_UPLOAD_BYTES + FORM_OVERHEAD_BYTES + extraBytes;
+  if (Number(request.headers.get("content-length") ?? 0) > maxBytes) {
     return fail(413, TOO_BIG);
   }
   const form = await readForm(request);
@@ -39,7 +71,15 @@ export async function readUpload(request: Request, field: string): Promise<Uploa
 
 function isFromAnotherSite(request: Request): boolean {
   const site = request.headers.get("sec-fetch-site");
-  return hasText(site) && site !== "same-origin";
+  if (hasText(site)) {
+    return site !== "same-origin";
+  }
+  const origin = request.headers.get("origin");
+  return hasText(origin) && hostOf(origin) !== (request.headers.get("host") ?? hostOf(request.url));
+}
+
+function hostOf(address: string): string | null {
+  return URL.canParse(address) ? new URL(address).host : null;
 }
 
 async function readForm(request: Request): Promise<FormData | null> {

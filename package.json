@@ -26,6 +26,8 @@
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "@react-three/postprocessing": "^3.2.2",
+    "better-auth": "^1.7.31",
+    "jose": "^6.3.1",
     "n8ao": "^2.1.2",
     "next": "^16.5.3",
     "pdfjs-dist": "^6.5.438",
@@ -54,6 +56,6 @@
     }
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13"
   }
 }

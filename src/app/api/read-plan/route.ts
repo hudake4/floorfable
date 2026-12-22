@@ -8,13 +8,17 @@ import type { Settings } from "../../../server/claude.ts";
 import { prepareImage } from "../../../server/image.ts";
 import type { PreparedImage } from "../../../server/image.ts";
 import { FIRST_LOOK, readingKey, readPlan, SECOND_LOOK } from "../../../server/read-plan.ts";
-import { explainFailure, readUpload } from "../../../server/requests.ts";
+import { explainFailure, readUpload, requireUserOnThisSite } from "../../../server/requests.ts";
 import { findReading, saveReading } from "../../../server/saved-readings.ts";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
 export async function POST(request: Request): Promise<Response> {
+  const user = await requireUserOnThisSite(request);
+  if (user instanceof Response) {
+    return user;
+  }
   const upload = await readUpload(request, "plan");
   if (upload instanceof Response) {
     return upload;

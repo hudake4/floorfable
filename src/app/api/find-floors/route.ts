@@ -5,13 +5,17 @@ import { describeCost } from "../../../server/claude-cost.ts";
 import { FINDER, findFloors, floorsKey, PAGE_TILES } from "../../../server/find-floors.ts";
 import { prepareImage } from "../../../server/image.ts";
 import type { PreparedImage } from "../../../server/image.ts";
-import { explainFailure, fail, readUpload } from "../../../server/requests.ts";
+import { explainFailure, fail, readUpload, requireUserOnThisSite } from "../../../server/requests.ts";
 import { findReading, saveReading } from "../../../server/saved-readings.ts";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
 
 export async function POST(request: Request): Promise<Response> {
+  const user = await requireUserOnThisSite(request);
+  if (user instanceof Response) {
+    return user;
+  }
   const upload = await readUpload(request, "page");
   if (upload instanceof Response) {
     return upload;

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 
-import { explainToUser } from "./app-error.ts";
+import { explainToUser } from "./explain-to-user.ts";
 
 export type Progress = { task: string; patience: string; picture: Blob | null };
 type Job = (signal: AbortSignal) => Promise<void>;

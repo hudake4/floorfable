@@ -11,6 +11,7 @@
   --door: #d98200;
   --window: #1f7fc4;
   --night: #2d4468;
+  --masthead: 60px;
   font-family: "Bricolage Grotesque Variable", system-ui, sans-serif;
   color: var(--ink);
   line-height: 1.45;
@@ -47,7 +48,7 @@ button {
 .studio {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 380px;
-  height: 100dvh;
+  height: calc(100dvh - var(--masthead));
 }
 
 .stage {
@@ -126,7 +127,7 @@ button {
   justify-self: start;
   z-index: 30;
   width: 288px;
-  max-height: calc(100dvh - 150px);
+  max-height: calc(100dvh - var(--masthead) - 150px);
   margin: 20px;
   overflow-y: auto;
   border-radius: 8px;
@@ -308,8 +309,10 @@ h1 {
   line-height: 1;
 }
 
-header p {
-  margin-top: 8px;
+.sheet header h1 {
+  font-size: 26px;
+  line-height: 1.15;
+  font-stretch: 85%;
 }
 
 h2 {
@@ -335,6 +338,29 @@ h2 {
   background: var(--pencil);
   font-size: 17px;
   font-weight: 650;
+}
+
+.visitor-actions a {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 2px solid var(--pencil);
+  border-radius: 6px;
+  background: var(--pencil);
+  color: inherit;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.visitor-actions a:hover {
+  border-color: #ffc84d;
+  background: #ffc84d;
+}
+
+.visitor-actions a + a {
+  border-color: var(--ink);
+  background: none;
 }
 
 .primary:hover {
@@ -656,4 +682,158 @@ ul {
   .hint .skip {
     display: none;
   }
+}
+
+.fables {
+  display: grid;
+  gap: 12px;
+}
+
+.fables p {
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.fables .save {
+  display: grid;
+  gap: 8px;
+}
+
+.fables label {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.fables input {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--ink-soft);
+  border-radius: 5px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.fables .primary {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 16px;
+}
+
+.fables .primary:disabled,
+.fables .secondary:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.fables .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fables .secondary {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: none;
+  font-weight: 650;
+}
+
+.fables .error,
+.fables .saved {
+  padding: 10px 12px;
+  border-left: 4px solid var(--wall);
+  background: #fbe9ed;
+  color: var(--ink);
+}
+
+.fables .saved {
+  border-left-color: var(--mat);
+  background: #e3efe9;
+}
+
+.link {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font-weight: 650;
+  text-decoration: underline;
+}
+
+.link:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.fable-list {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.fable-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 10px;
+  border: 2px solid var(--paper-shade);
+  border-radius: 6px;
+  background: #fff;
+  font-size: 14px;
+}
+
+.fable-list li[aria-current="true"] {
+  border-color: var(--mat);
+}
+
+.fable-list .open {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.fable-list .open:disabled {
+  cursor: default;
+}
+
+.fable-list strong {
+  font-size: 16px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.fable-list .open span {
+  color: var(--ink-soft);
+}
+
+.fable-list .sure {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.fable-list .danger {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--wall);
+  color: #fff;
+  font-weight: 650;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

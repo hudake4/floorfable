@@ -1,4 +1,4 @@
-import { AppError } from "./app-error.ts";
+import { AppError } from "../app-error.ts";
 import { findFloorsInFile } from "./find-floors-in-file.ts";
 import type { CutFloor } from "./find-floors-in-file.ts";
 

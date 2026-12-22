@@ -20,7 +20,7 @@ export function FloorPicker({ building, shownHome, progress, onPick }: FloorPick
           <li key={floor.src}>
             <button
               type="button"
-              aria-pressed={floor.home === shownHome}
+              aria-pressed={floor.home?.src === shownHome.src}
               disabled={progress !== null}
               onClick={() => onPick(floor)}
             >
@@ -40,7 +40,7 @@ function describeStatus(floor: FloorChoice, shownHome: Home, progress: Progress 
   if (progress?.picture === floor.picture) {
     return "Reading";
   }
-  if (floor.home === shownHome) {
+  if (floor.home?.src === shownHome.src) {
     return "On show";
   }
   return floor.home ? "Ready" : "Not read";

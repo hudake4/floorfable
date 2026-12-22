@@ -11,7 +11,10 @@ export type Home = {
   raw: RawPlan;
   plan: Plan;
   uploadedPicture: Blob | null;
+  saved: SavedFable | null;
 };
+
+export type SavedFable = { id: string; ownerId: string };
 
 export type FloorChoice = { name: string; picture: Blob; src: string; home: Home | null };
 
@@ -24,5 +27,6 @@ export function createSampleHome(): Home {
     raw: samplePlan,
     plan: buildPlan(samplePlan),
     uploadedPicture: null,
+    saved: null,
   };
 }

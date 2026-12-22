@@ -1,9 +1,6 @@
 import { UnusablePlanError } from "../../lib/plan/build.ts";
+import { AppError } from "../app-error.ts";
 import { DocumentError } from "./document.ts";
-
-export class AppError extends Error {
-  override name = "AppError";
-}
 
 export function explainToUser(error: unknown): string {
   if (error instanceof AppError || error instanceof DocumentError || error instanceof UnusablePlanError) {

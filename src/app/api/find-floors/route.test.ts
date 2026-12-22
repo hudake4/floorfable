@@ -1,13 +1,17 @@
 import sharp from "sharp";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { errorReplySchema, findFloorsReplySchema } from "../../../lib/api-replies.ts";
 import { MAX_PAGES } from "../../../lib/floors.ts";
 import { itemAt } from "../../../lib/item-at.ts";
+import { newUser, tempAccounts } from "../../../test/accounts.ts";
 import { fakeClaude } from "../../../test/fake-claude.ts";
 import { POST } from "./route.ts";
 
 const claude = fakeClaude();
+tempAccounts();
+
+let cookie = "";
 
 const drawing = { create: { width: 400, height: 400, channels: 3 as const, background: "#000" } };
 
@@ -24,7 +28,9 @@ async function post(pages: File[], headers: Record<string, string> = {}) {
   for (const file of pages) {
     body.append("page", file);
   }
-  return POST(new Request("http://localhost/api/find-floors", { method: "POST", body, headers }));
+  return POST(
+    new Request("http://localhost/api/find-floors", { method: "POST", body, headers: { cookie, ...headers } }),
+  );
 }
 
 async function search(pages: File[]) {
@@ -44,6 +50,10 @@ async function expectRefusal(status: number, pages: File[], headers: Record<stri
 const found = (...floors: object[]) => ({ text: JSON.stringify({ floors }) });
 
 describe("POST /api/find-floors", () => {
+  beforeAll(async () => {
+    ({ cookie } = await newUser("reader@example.com"));
+  });
+
   it("returns each floor's place on the whole page, though blank borders weren't sent", async () => {
     claude.reply = found({ name: " MAIN LEVEL ", page: 2, box: [8, 8, 408, 408] });
     const { status, floors } = await search([await page(), await page()]);
@@ -90,7 +100,7 @@ describe("POST /api/find-floors", () => {
     expect(claude.requests).toHaveLength(1);
   });
 
-  it("never calls Claude for bad uploads or requests from other sites", async () => {
+  it("never calls Claude for bad uploads, visitors or requests from other sites", async () => {
     const one = await page();
 
     await expectRefusal(400, []);
@@ -99,6 +109,7 @@ describe("POST /api/find-floors", () => {
       413,
       Array.from({ length: MAX_PAGES + 1 }, () => one),
     );
+    await expectRefusal(401, [one], { cookie: "" });
     await expectRefusal(403, [one], { "sec-fetch-site": "cross-site" });
 
     expect(claude.requests).toHaveLength(0);

@@ -19,6 +19,20 @@ Code comments aren't allowed in this repo. These are the reasons that names and 
 - **The instructions are cached.** Requests within five minutes of each other share them at a discount.
 - **Prices** in `src/server/claude-cost.ts` are dollars per million tokens, from the [pricing page](https://platform.claude.com/docs/en/about-claude/pricing).
 
+## Accounts
+
+- **`auth()` is made on first use,** because `next build` loads the routes, and importing one shouldn't create a database or need the production settings.
+- **Better Auth and Fables share one database connection** (`src/server/db.ts`), so deleting a user removes their Fables with them.
+- **The check on where a request comes from is switched on by name** (`disableOriginCheck: false`). Better Auth quietly turns it off in tests, which would then prove nothing.
+- **`/api/auth` doesn't use `refuseOtherSites`.** Google, Apple and the others send people back there from their own sites, and Better Auth makes its own checks.
+- **Accounts are joined only when both sides have confirmed the email.** Otherwise someone could sign up with your address, wait for you to arrive through Google, and keep their password for your account. That is why no provider is listed as trusted.
+- **Sessions last 30 days and aren't extended.** Pages can read the session but can't set cookies, so the cookie and the database would drift apart.
+- **The lockout counts wrong passwords per email,** next to Better Auth's limit per address, because guesses can come from many addresses. Emails without an account are counted too, so a lockout doesn't reveal who has one.
+- **Sign-up is refused up front when email can't be sent.** Otherwise it would leave an account nobody can confirm.
+- **In development the secret is made once and kept in `.data/`,** so restarting doesn't sign you out.
+- **Apple's secret is a token that lasts at most six months.** It is signed when the app starts, so restart it at least that often.
+- **A Fable on show remembers who saved it** (`ownerId`). Signing out keeps it on screen, and the next person to sign in must not save over it.
+
 ## Building the model
 
 - **Positions** are metres on the floor: x runs right and z runs down the page.

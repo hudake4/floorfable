@@ -1,15 +1,13 @@
-import { useMemo, useState } from "react";
-
 import { buildPlan } from "../../lib/plan/build.ts";
 import type { ViewMode } from "../stage/view-mode.ts";
 import { requestReading } from "./api.ts";
-import { createSampleHome } from "./home.ts";
 import type { Building, FloorChoice, Home } from "./home.ts";
 import { openFile } from "./open-file.ts";
 import { useLatestJob } from "./use-latest-job.ts";
 import type { Progress } from "./use-latest-job.ts";
-import { useObjectUrls } from "./use-object-urls.ts";
+import { useShownHome } from "./use-shown-home.ts";
 
+type LoadHome = (signal: AbortSignal) => Promise<Omit<Home, "src"> & { uploadedPicture: Blob }>;
 type Reading = { picture: Blob; title: string; again: boolean; signal: AbortSignal };
 
 export type Homes = {
@@ -22,15 +20,14 @@ export type Homes = {
   upload: (file: File) => void;
   pick: (choice: FloorChoice) => void;
   readAgain: (picture: Blob) => void;
+  changeHome: (src: string, change: Partial<Home>) => void;
+  openHome: (load: LoadHome) => void;
   cancel: () => void;
 };
 
 export function useHomes(): Homes {
-  const [home, setHome] = useState(createSampleHome);
-  const [building, setBuilding] = useState<Building | null>(null);
-  const [mode, setMode] = useState<ViewMode>("model");
+  const { home, building, mode, changeMode, show, setBuilding, changeHome, createUrl } = useShownHome();
   const { progress, problem, report, clearProblem, run, cancel } = useLatestJob();
-  const createUrl = useObjectUrls(useMemo(() => findUrlsInUse(home, building), [home, building]));
 
   async function read({ picture, title, again, signal }: Reading): Promise<Home> {
     report({ task: `Reading ${title}`, patience: "A detailed plan can take a few minutes.", picture });
@@ -38,14 +35,8 @@ export function useHomes(): Homes {
     return { ...reading, title, src: createUrl(picture) };
   }
 
-  function show(next: Home): void {
-    setHome(next);
-    setMode("model");
-  }
-
   async function open(file: File, signal: AbortSignal): Promise<void> {
-    const task = `Looking for floors in ${file.name}`;
-    report({ task, patience: "This usually takes under 15 seconds.", picture: null });
+    report({ task: `Looking for floors in ${file.name}`, patience: "Usually under 15 seconds.", picture: null });
     const { title, note, floors } = await openFile(file, signal);
     const [onlyFloor, ...otherFloors] = floors;
     if (onlyFloor && otherFloors.length === 0) {
@@ -57,9 +48,9 @@ export function useHomes(): Homes {
     }
   }
 
-  function readAndRemember(picture: Blob, title: string, again: boolean): void {
+  function readAndRemember(reading: Omit<Reading, "signal">, saved: Home["saved"]): void {
     void run(async (signal) => {
-      const next = await read({ picture, title, again, signal });
+      const next = { ...(await read({ ...reading, signal })), saved };
       setBuilding((now) => now && rememberHome(now, next));
       show(next);
     });
@@ -70,8 +61,17 @@ export function useHomes(): Homes {
       clearProblem();
       show(savedHome);
     } else {
-      readAndRemember(picture, name, false);
+      readAndRemember({ picture, title: name, again: false }, null);
     }
+  }
+
+  function openHome(load: LoadHome): void {
+    void run(async (signal) => {
+      report({ task: "Opening your Fable", patience: "This usually takes a second or two.", picture: null });
+      const loaded = await load(signal);
+      show({ ...loaded, src: createUrl(loaded.uploadedPicture) });
+      setBuilding(null);
+    });
   }
 
   return {
@@ -80,23 +80,16 @@ export function useHomes(): Homes {
     mode,
     progress,
     problem,
-    changeMode: setMode,
+    changeMode,
     upload: (file) => {
       void run(async (signal) => open(file, signal));
     },
     pick,
-    readAgain: (picture) => readAndRemember(picture, home.title, true),
+    readAgain: (picture) => readAndRemember({ picture, title: home.title, again: true }, home.saved),
+    changeHome,
+    openHome,
     cancel,
   };
-}
-
-function findUrlsInUse(home: Home, building: Building | null): string[] {
-  const floors = building?.floors ?? [];
-  return [
-    home.src,
-    ...floors.map(({ src }) => src),
-    ...floors.flatMap((floor) => (floor.home ? [floor.home.src] : [])),
-  ];
 }
 
 function rememberHome(building: Building, home: Home): Building {
@@ -108,5 +101,5 @@ async function requestHome(picture: Blob, again: boolean, signal: AbortSignal): 
   const { plan: raw, image } = await requestReading(picture, again, signal);
   const plan = buildPlan(raw);
   signal.throwIfAborted();
-  return { ...image, raw, plan, uploadedPicture: picture };
+  return { ...image, raw, plan, uploadedPicture: picture, saved: null };
 }

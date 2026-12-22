@@ -1,15 +1,19 @@
 import { readFile } from "node:fs/promises";
 
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { errorReplySchema, readPlanReplySchema } from "../../../lib/api-replies.ts";
 import { itemAt } from "../../../lib/item-at.ts";
 import { SAMPLE_IMAGE } from "../../../lib/sample.ts";
 import type { Reply } from "../../../server/reply.ts";
+import { newUser, tempAccounts } from "../../../test/accounts.ts";
 import { fakeClaude } from "../../../test/fake-claude.ts";
 import { POST } from "./route.ts";
 
 const claude = fakeClaude();
+tempAccounts();
+
+let cookie = "";
 
 const oneRoom: Reply = {
   problem: null,
@@ -42,7 +46,7 @@ async function post(file: File | null, { headers = {}, again = false }: UploadOp
   if (file) {
     body.set("plan", file);
   }
-  return POST(new Request("http://localhost/api/read-plan", { method: "POST", body, headers }));
+  return POST(new Request("http://localhost/api/read-plan", { method: "POST", body, headers: { cookie, ...headers } }));
 }
 
 async function sampleFile() {
@@ -63,6 +67,10 @@ async function uploadAndFail(file: File | null, options?: UploadOptions) {
 }
 
 describe("POST /api/read-plan", () => {
+  beforeAll(async () => {
+    ({ cookie } = await newUser("reader@example.com"));
+  });
+
   it("returns the plan with positions on the whole picture", async () => {
     claude.reply = { text: JSON.stringify(oneRoom) };
     const { status, plan, image } = await upload();
@@ -170,12 +178,13 @@ describe("POST /api/read-plan", () => {
     expect(result.error).toContain(words);
   });
 
-  it("never calls Claude for bad uploads or requests from other sites", async () => {
+  it("never calls Claude for bad uploads, visitors or requests from other sites", async () => {
     const missing = await uploadAndFail(null);
     const unreadable = await uploadAndFail(new File(["hello"], "plan.png", { type: "image/png" }));
+    const signedOut = await uploadAndFail(await sampleFile(), { headers: { cookie: "" } });
     const crossSite = await uploadAndFail(await sampleFile(), { headers: { "sec-fetch-site": "cross-site" } });
 
-    expect([missing.status, unreadable.status, crossSite.status]).toStrictEqual([400, 415, 403]);
+    expect([missing.status, unreadable.status, signedOut.status, crossSite.status]).toStrictEqual([400, 415, 401, 403]);
     expect(claude.requests).toHaveLength(0);
   });
 });

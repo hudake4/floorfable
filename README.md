@@ -63,6 +63,17 @@ Average over five test plans with known measurements, December 2026:
 
 Prices include the caching discount; a one-off reading costs up to half a cent more on Sonnet. Haiku's misses came without any warning, which is why it isn't the default. The test plans are computer-drawn, so expect real ones to be harder.
 
+## Furniture catalog
+
+A separate service, in `services/catalog`, reads furniture stores in the background and keeps the pictures, sizes, prices and categories (sofa, coffee table and so on) in a saved catalog. The app asks it for furniture through a small internal API, so shoppers never wait on a store. Furniture search in the app isn't connected to it yet.
+
+```bash
+npm run catalog           # start it, at http://127.0.0.1:4100
+npm run catalog:scrape    # read the stores once and stop
+```
+
+How it works, the API and how to add a store are in [`services/catalog/README.md`](services/catalog/README.md).
+
 ## Check it
 
 ```bash
@@ -82,4 +93,5 @@ Run `eval` after changing the prompt, the model or the format. It stops starting
 - [ ] Accounts and saved homes
 - [ ] Room photos, to give the AI more context
 - [ ] Style questionnaire and budget
-- [ ] Furniture from real stores that fits the style, the space and the budget
+- [x] A saved catalog of furniture from real stores, kept fresh in the background
+- [ ] Furniture from that catalog that fits the style, the space and the budget

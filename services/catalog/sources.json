@@ -1,0 +1,37 @@
+[
+  {
+    "id": "medley",
+    "name": "Medley",
+    "type": "shopify",
+    "baseUrl": "https://medleyhome.com",
+    "detailPages": true
+  },
+  {
+    "id": "floyd",
+    "name": "Floyd",
+    "type": "shopify",
+    "baseUrl": "https://floydhome.com",
+    "detailPages": true
+  },
+  {
+    "id": "albany-park",
+    "name": "Albany Park",
+    "type": "shopify",
+    "baseUrl": "https://www.albanypark.com",
+    "detailPages": true
+  },
+  {
+    "id": "maiden-home",
+    "name": "Maiden Home",
+    "type": "shopify",
+    "baseUrl": "https://www.maidenhome.com",
+    "detailPages": true
+  },
+  {
+    "id": "burrow",
+    "name": "Burrow",
+    "type": "shopify",
+    "baseUrl": "https://www.burrow.com",
+    "detailPages": true
+  }
+]

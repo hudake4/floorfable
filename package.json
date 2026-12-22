@@ -16,7 +16,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "make-sample": "node scripts/make-sample.ts",
-    "eval": "node --env-file-if-exists=.env.local scripts/eval/run.ts"
+    "eval": "node --env-file-if-exists=.env.local scripts/eval/run.ts",
+    "catalog": "node --env-file-if-exists=.env.local services/catalog/main.ts",
+    "catalog:scrape": "node --env-file-if-exists=.env.local services/catalog/main.ts --once"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.24.0",

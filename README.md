@@ -21,32 +21,49 @@ ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.co
 
 To use a key, copy `.env.example` to `.env.local` and paste the key there. Never commit `.env.local`. Each reading is billed to your Anthropic account.
 
-**Don't put this version on the internet.** Accounts only decide who can see which Fables. Reading a plan doesn't need one, and anyone can make an account, so anyone who found the app could still spend your Anthropic credit. For that reason it only accepts connections from your own computer.
+**Don't put this version on the internet.** Reading a plan needs an account, but anyone can make one and there's no limit per person yet, so anyone who found the app could spend your Anthropic credit. For that reason it only accepts connections from your own computer.
 
 ## How it works
 
-1. `src/lib/document.ts` opens the file in the browser and draws its pages. A PDF itself never leaves the browser, only pictures of its first 12 pages.
-2. `src/lib/find-floors.ts` asks Claude where each complete floor is, leaving out photos and optional extras. With more than one, you pick a floor.
-3. `src/lib/image.ts` turns the picture of that floor the right way up, cuts off blank borders and resizes it, so the positions Claude reports match its pixels.
-4. `src/lib/read-plan.ts` sends it to Claude, which returns walls, doors, windows, rooms and printed measurements in the compact format set by `src/lib/plan/schema.ts`.
+1. `src/components/studio/document.ts` opens the file in the browser and draws its pages. A PDF itself never leaves the browser, only pictures of its first 12 pages.
+2. `src/server/find-floors.ts` asks Claude where each complete floor is, leaving out photos and optional extras. With more than one, you pick a floor.
+3. `src/server/image.ts` turns the picture of that floor the right way up, cuts off blank borders and resizes it, so the positions Claude reports match its pixels.
+4. `src/server/read-plan.ts` sends it to Claude, which returns walls, doors, windows, rooms and printed measurements in the compact format set by `src/server/reply.ts`.
 5. `src/lib/plan/build.ts` works out the real-world scale, squares up the walls, closes the corners and cuts the openings.
-6. `src/components/Stage.tsx` draws the result. `src/lib/plan/walk.ts` stops you walking through walls.
+6. `src/components/stage/Stage.tsx` draws the result. `src/lib/plan/walk.ts` stops you walking through walls.
 
 ## Accounts and Fables
 
 Create an account from the bar across the top (or at `/signup`), or sign in at `/login`. Then save the floor plan on show as a **Fable**. A Fable keeps the picture you uploaded, what Claude read from it, its name, the units and the sun settings. Open it from **Your Fables** in the sidebar, which the account menu and the **Your Fables** link in the top bar jump to, on any device you sign in on. The model comes back as you left it. **Save changes** writes over the open Fable and **Save a copy** makes a second one, handy for trying a different set-up. You can keep 50.
 
-Nothing needs setting up. Everything is kept in one SQLite file, `.data/floorfable.db`, which is created on first use. Set `FLOORFABLE_DATA_DIR` to keep it somewhere else. Back that file up, because it is the only copy; deleting it deletes every account and Fable.
+The sample apartment is open to everyone. Reading your own floor plan needs an account.
 
+Everything is kept in one SQLite file, `.data/floorfable.db`, which is created on first use. Set `FLOORFABLE_DATA_DIR` to keep it somewhere else. Back that file up, because it is the only copy; deleting it deletes every account and Fable. If you ran an earlier version of accounts, delete `.data/` once before starting this one.
+
+### Signing in
+
+[Better Auth](https://better-auth.com) handles sign-in. Signing up with an email and password sends a link to confirm the address, and you can't sign in until you've opened it. **Forgot password?** sends a link to choose a new one, which also signs you out everywhere. No email service is connected yet, so `npm run dev` prints these emails, links included, in the terminal.
+
+You can also offer Google, GitHub, Apple and [Pocket ID](https://pocket-id.org). Each button appears once its keys are in `.env.local`; `.env.example` lists them. Tell each service to send people back to `http://localhost:3000/api/auth/callback/google`, ending in `github`, `apple` or `pocket-id` for the others. Apple only accepts a public https address, so it can't be tried on your own computer.
+
+- Someone who signs in two ways with the same email gets one account, but only if the email is confirmed both here and by the other service.
 - Passwords are stored as salted scrypt hashes, never as text. Signing in sets a cookie that scripts can't read, good for 30 days, and signing out ends it on the server too.
-- Only a fingerprint of each sign-in cookie is stored, so a copy of the file can't be used to sign in as anyone.
-- Ten wrong passwords for one email locks it for 15 minutes. That also stops its owner for a while.
+- Ten wrong passwords for one email locks it for 15 minutes. That also stops its owner for a while, unless they reset the password.
+- Signing up with an email that's taken looks the same as any other sign-up. The owner gets an email about it.
 - Requests that another website makes through your browser are refused.
-- There's no password reset, email check or account deletion yet.
+- There's no account deletion yet.
 
-Signing in leaves the page, so a plan you've just uploaded has to be uploaded again afterwards. That costs nothing: the same picture is never read twice. Signing out from the account menu keeps what's on screen. Pictures of each screen are in `docs/`.
+Signing in leaves the page, so a floor plan on show has to be opened again afterwards. Signing out from the account menu keeps what's on screen. Pictures of the screens are in `docs/`.
 
-The code is in `src/lib/auth.ts` (passwords, sessions), `src/lib/fables.ts` (saving) the routes under `src/app/api/auth` and `src/app/api/fables`, and the pages `src/app/login`, `src/app/signup` and `src/components/Masthead.tsx`. Every Fable query includes who owns it, so nobody can open, change or delete another person's.
+`src/server/auth.ts` and `src/server/auth-options.ts` set up Better Auth, `src/server/providers.ts` the other services and `src/server/email.ts` the emails. `src/server/fables.ts` saves Fables, and every query in it includes who owns them, so nobody can open, change or delete another person's.
+
+### Before putting it online
+
+`npm start` needs `BETTER_AUTH_URL` and `BETTER_AUTH_SECRET`. These are still missing:
+
+- an email service in `src/server/email.ts`. Until then, signing up and resetting a password with an email are refused in production
+- a limit on how many plans each person can have read
+- telling Better Auth which header of your proxy holds the visitor's address, so its rate limit counts visitors separately
 
 ## Materials
 
@@ -66,7 +83,7 @@ A home opens as a flat plan, and its walls rise in a wave from left to right ove
 
 **Walk through** flies you down from above and in through the front door, which takes about three seconds. A drag, a tap or any walking key skips to the end, and Esc takes you back above. If your system asks for reduced motion, you start at eye level straight away.
 
-Plans don't say which door is the front one, so `src/lib/plan/entrance.ts` works it out: a door from outside into a hallway if there is one, then a living room, then any other room. It never picks a garage door, and uses a door off a patio or balcony only if there's no other. If no door will do, or the way in is blocked, you come down from above into the largest room. `src/lib/plan/flight.ts` plans a path that stays clear of the walls.
+Plans don't say which door is the front one, so `src/lib/plan/front-doors.ts` works it out: a door from outside into a hallway if there is one, then a living room, then any other room. It never picks a garage door, and uses a door off a patio or balcony only if there's no other. If no door will do, or the way in is blocked, you come down from above into the largest room. `src/lib/plan/flight.ts` plans a path that stays clear of the walls.
 
 ## Sunlight
 
@@ -85,7 +102,7 @@ The view has two quality levels, set under **Quality**:
 
 The first visit starts on High, or on Low for touch screens and devices with two cores or 2 GB of memory. If frames then prove slow, below about 40 a second, it drops to Low until the page is reloaded. A level you pick yourself is remembered in the browser and never overruled.
 
-`src/lib/quality.ts` holds these rules and `src/lib/use-quality.ts` the level in use; anything that should differ between levels calls `useQuality()`. `src/components/Effects.tsx` sets up the effects, which draw only when the view does. `three` stays below 0.188 because `postprocessing` needs it to.
+`src/lib/quality.ts` holds these rules and `src/components/quality/use-quality.ts` the level in use; anything that should differ between levels calls `useQuality()`. `src/components/stage/effects/Effects.tsx` sets up the effects, which draw only when the view does. `three` stays below 0.188 because `postprocessing` needs it to.
 
 Reloading the page goes back to the sample. Readings are kept in `.cache/readings`, so uploading the same picture again is instant and free. Delete that folder to clear them.
 
@@ -116,11 +133,21 @@ Prices include the caching discount; a one-off reading costs up to half a cent m
 
 ```bash
 npm test                # needs no key and costs nothing
+npm run lint            # code rules, the ban on comments, and formatting
+npm run lint:fix        # fixes what can be fixed automatically
 npm run typecheck
 npm run eval            # Claude reads five plans with known answers; billed, about 7 to 10 cents
 ```
 
-Run `eval` after changing the prompt, the model or the format. It stops starting new readings at 50 cents unless you pass `--max-usd`. The options are listed at the top of `scripts/eval/run.ts`.
+Run `eval` after changing the prompt, the model or the format. It stops starting new readings at 50 cents unless you pass `--max-usd`:
+
+```bash
+npm run eval -- --models claude-opus-5-6,claude-sonnet-5-6 --efforts low,medium --trials 2
+npm run eval -- --cases photo,office --tiles 2400
+npm run eval -- --draw   # saves the test pictures without calling Claude
+```
+
+Lint and typecheck also run on every pull request. The rules are in `.oxlintrc.json` and summed up in [AGENTS.md](AGENTS.md). Code comments aren't allowed, so the reasons behind surprising code are in [docs/design-notes.md](docs/design-notes.md).
 
 ## What's next
 

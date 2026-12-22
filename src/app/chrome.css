@@ -1,10 +1,3 @@
-/*
- * The masthead (brand, nav, account menu) and the sign-in / create-account pages.
- * Same drafting-table look as the studio: a green cutting mat, paper, and a yellow pencil.
- */
-
-/* ---------- Masthead ---------- */
-
 .masthead {
   position: sticky;
   top: 0;
@@ -14,14 +7,11 @@
   gap: 28px;
   height: var(--masthead);
   padding: 0 24px;
-  background:
-    linear-gradient(180deg, rgb(247 249 246 / 0.05), transparent 70%),
-    var(--mat-deep);
+  background: linear-gradient(180deg, rgb(247 249 246 / 0.05), transparent 70%), var(--mat-deep);
   box-shadow: 0 1px 0 rgb(0 0 0 / 0.28);
   color: var(--paper);
 }
 
-/* Ruler ticks along the bottom edge: a tick every 8px, a longer one every 40px. */
 .masthead::before {
   content: "";
   position: absolute;
@@ -33,7 +23,7 @@
     repeating-linear-gradient(90deg, rgb(247 249 246 / 0.15) 0 1px, transparent 1px 8px) 0 100% / 100% 4px no-repeat;
 }
 
-.brand {
+.masthead > a {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -47,7 +37,7 @@
   transition: transform 0.25s ease;
 }
 
-.brand:hover .logo-mark {
+.masthead > a:hover .logo-mark {
   transform: rotate(-8deg) scale(1.05);
 }
 
@@ -63,7 +53,6 @@
   color: var(--pencil);
 }
 
-/* Nav links run the full height of the bar so the active mark sits on its bottom edge. */
 .main-nav ul {
   display: flex;
   gap: 2px;
@@ -140,8 +129,6 @@
   border-radius: 8px;
 }
 
-/* ---------- Account: visitor links and the signed-in menu ---------- */
-
 .account {
   position: relative;
   display: flex;
@@ -170,42 +157,42 @@
     box-shadow 0.1s;
 }
 
-.account .ghost {
+.visitor a:first-child {
   border: 1px solid rgb(247 249 246 / 0.3);
 }
 
-.account .ghost:hover {
+.visitor a:first-child:hover {
   border-color: rgb(247 249 246 / 0.6);
   background: rgb(247 249 246 / 0.1);
 }
 
-.account .ghost[aria-current="page"] {
+.visitor a:first-child[aria-current="page"] {
   border-color: transparent;
   background: rgb(247 249 246 / 0.18);
 }
 
-.account .cta {
+.visitor a:last-child {
   background: var(--pencil);
   box-shadow: 0 2px 0 #b98410;
   color: var(--ink);
 }
 
-.account .cta:hover {
+.visitor a:last-child:hover {
   background: #ffc84d;
   box-shadow: 0 3px 0 #b98410;
   transform: translateY(-1px);
 }
 
-.account .cta:active {
+.visitor a:last-child:active {
   box-shadow: 0 0 0 #b98410;
   transform: translateY(2px);
 }
 
-.account .cta[aria-current="page"] {
+.visitor a:last-child[aria-current="page"] {
   box-shadow: inset 0 0 0 2px var(--ink);
 }
 
-.account .cta .short {
+.visitor a:last-child .short {
   display: none;
 }
 
@@ -255,13 +242,15 @@
   white-space: nowrap;
 }
 
-.chevron {
+.account-button svg {
+  width: 1em;
+  height: 1em;
   flex: none;
   opacity: 0.7;
   transition: transform 0.2s ease;
 }
 
-.account-button[aria-expanded="true"] .chevron {
+.account-button[aria-expanded="true"] svg {
   transform: rotate(180deg);
 }
 
@@ -282,7 +271,6 @@
   animation: pop 0.16s ease-out;
 }
 
-/* A small notch pointing at the button. */
 .account-panel::before {
   content: "";
   position: absolute;
@@ -397,161 +385,46 @@
   color: var(--wall);
 }
 
-/* ---------- Sign in / create account ---------- */
-
 .auth {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
   min-height: calc(100dvh - var(--masthead));
   background: var(--paper);
 }
 
-/* The mat side: headline, what you get, and a plan that draws itself. */
-.auth-art {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  padding: clamp(28px, 4.5vw, 64px);
+.auth-home {
+  position: sticky;
+  top: var(--masthead);
+  height: calc(100dvh - var(--masthead));
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  padding: 24px 16px;
   overflow: hidden;
-  background:
-    radial-gradient(110% 70% at 15% 0%, rgb(75 138 122 / 0.38), transparent 65%),
-    linear-gradient(rgb(247 249 246 / 0.12) 1px, transparent 1px) 0 0 / 200px 200px,
-    linear-gradient(90deg, rgb(247 249 246 / 0.12) 1px, transparent 1px) 0 0 / 200px 200px,
-    linear-gradient(rgb(247 249 246 / 0.06) 1px, transparent 1px) 0 0 / 40px 40px,
-    linear-gradient(90deg, rgb(247 249 246 / 0.06) 1px, transparent 1px) 0 0 / 40px 40px,
-    var(--mat);
-  color: var(--paper);
+  background: var(--mat);
 }
 
-.auth-art-copy {
+.auth-model {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.auth-home > a {
   position: relative;
-  max-width: 560px;
+  z-index: 20;
+  display: grid;
+  align-items: center;
+  min-height: 48px;
+  padding: 8px 18px;
+  border-radius: 8px;
+  background: var(--mat-deep);
+  color: var(--paper);
+  text-decoration: none;
 }
 
-.eyebrow {
-  color: var(--pencil);
-  font-size: 13px;
-  font-weight: 650;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.headline {
-  margin: 10px 0 14px;
-  font-size: clamp(32px, 3.6vw, 52px);
-  font-weight: 750;
-  font-stretch: 80%;
-  letter-spacing: -0.02em;
-  line-height: 1.04;
-  text-wrap: balance;
-}
-
-.motto {
-  color: rgb(247 249 246 / 0.85);
-  font-size: 19px;
-  font-weight: 500;
-}
-
-.plan-art {
-  flex: 1 1 0;
-  align-self: center;
-  width: 100%;
-  min-height: 0;
-  max-width: 680px;
-  margin-top: auto;
-}
-
-.plan-art path {
-  fill: none;
-}
-
-.plan-art .dims path {
-  stroke: rgb(247 249 246 / 0.45);
-  stroke-width: 1;
-}
-
-.plan-art .dims text {
-  fill: rgb(247 249 246 / 0.6);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-}
-
-.plan-art .walls path {
-  stroke: var(--paper);
-  stroke-linecap: square;
-  stroke-linejoin: miter;
-}
-
-.plan-art .outer {
-  stroke-width: 7;
-}
-
-.plan-art .inner {
-  stroke-width: 4;
-}
-
-.plan-art .windows path {
-  stroke: #8fd0f5;
-  stroke-width: 7;
-}
-
-.plan-art .doors path {
-  stroke: var(--pencil);
-  stroke-width: 1.5;
-  stroke-linecap: round;
-}
-
-.plan-art .room {
-  fill: rgb(247 249 246 / 0.85);
-  opacity: 0;
-  animation: fade 0.6s ease forwards;
-  animation-delay: calc(var(--i) * 0.22s + 0.15s);
-}
-
-.plan-art .room-name {
-  font-size: 10.5px;
-  font-weight: 650;
-  letter-spacing: 0.1em;
-}
-
-.plan-art .room-size {
-  fill-opacity: 0.65;
-  font-size: 10px;
-  letter-spacing: 0.04em;
-}
-
-/* Each wall is a path of length 1, so one dash pattern draws them all. */
-.plan-art .draw {
-  stroke-dasharray: 1 1.1;
-  stroke-dashoffset: 1;
-  animation: draw 0.9s cubic-bezier(0.5, 0, 0.2, 1) forwards;
-  animation-delay: calc(var(--i) * 0.22s + 0.15s);
-}
-
-.plan-art .walk-path {
-  stroke: var(--pencil);
-  stroke-dasharray: 2 7;
-  stroke-linecap: round;
-  stroke-width: 2;
-  opacity: 0;
-  animation: fade 0.8s ease 3.6s forwards;
-}
-
-.plan-art .walker {
-  opacity: 0;
-  offset-rotate: 0deg;
-  animation: walk 7s ease-in-out 4s infinite backwards;
-}
-
-.plan-art .walker-halo {
-  fill: rgb(242 182 50 / 0.3);
-}
-
-.plan-art .walker-dot {
-  fill: var(--pencil);
-  stroke: var(--mat-deep);
-  stroke-width: 2;
+.auth-home > a:hover {
+  background: #0f362c;
 }
 
 .auth-panel {
@@ -604,13 +477,13 @@
   gap: 20px;
 }
 
-.auth-form header h1 {
+.auth-column h1 {
   margin-bottom: 10px;
   font-size: 38px;
   font-stretch: 82%;
 }
 
-.auth-form header p {
+.auth-column header p {
   color: var(--ink-soft);
   font-size: 16px;
 }
@@ -664,7 +537,6 @@
   padding-right: 52px;
 }
 
-/* Edge draws its own reveal button; ours replaces it. */
 .control input::-ms-reveal,
 .control input::-ms-clear {
   display: none;
@@ -804,6 +676,83 @@
   animation: spin 0.7s linear infinite;
 }
 
+.providers {
+  display: grid;
+  gap: 8px;
+}
+
+.providers button {
+  display: grid;
+  grid-template-columns: 20px 1fr 20px;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1.5px solid #b9c9c2;
+  border-radius: 12px;
+  background: #fff;
+  font-weight: 600;
+}
+
+.providers button:hover:enabled {
+  border-color: var(--ink);
+}
+
+.providers button:disabled {
+  cursor: progress;
+  opacity: 0.75;
+}
+
+.providers svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
+.or {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.or::before,
+.or::after {
+  height: 1px;
+  background: #c9d3cc;
+  content: "";
+}
+
+.label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 14px;
+}
+
+.label-row a,
+.auth-message a {
+  color: var(--ink);
+  font-weight: 650;
+  text-underline-offset: 3px;
+}
+
+.auth-message {
+  display: grid;
+  gap: 16px;
+}
+
+.auth-message strong {
+  overflow-wrap: anywhere;
+}
+
+.auth-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
 .auth-fine {
   color: var(--ink-soft);
   font-size: 14.5px;
@@ -814,39 +763,6 @@
   color: var(--ink);
   font-weight: 650;
   text-underline-offset: 3px;
-}
-
-/* ---------- Motion ---------- */
-
-@keyframes draw {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes fade {
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes walk {
-  0% {
-    offset-distance: 0%;
-    opacity: 0;
-  }
-  8% {
-    opacity: 1;
-  }
-  80% {
-    offset-distance: 100%;
-    opacity: 1;
-  }
-  92%,
-  100% {
-    offset-distance: 100%;
-    opacity: 0;
-  }
 }
 
 @keyframes pop {
@@ -863,25 +779,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .plan-art .draw,
-  .plan-art .room,
-  .plan-art .walk-path {
-    animation: none;
-    opacity: 1;
-    stroke-dashoffset: 0;
-  }
-
-  .plan-art .walker {
-    display: none;
-  }
-
   .account-panel,
   .auth-error {
     animation: none;
   }
 
   .logo-mark,
-  .chevron,
+  .account-button svg,
   .auth-form .primary,
   .auth-form .primary svg {
     transition: none;
@@ -892,26 +796,16 @@
   }
 }
 
-/* ---------- Smaller screens ---------- */
-
 @media (max-width: 900px) {
   .auth {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
+    grid-template-rows: 300px auto;
   }
 
-  .auth-art {
-    padding: 28px 24px 20px;
-  }
-
-  .headline {
-    margin-bottom: 0;
-  }
-
-  .plan-art {
-    flex: none;
-    max-height: 220px;
-    margin-top: 0;
+  .auth-home {
+    position: relative;
+    top: 0;
+    height: auto;
   }
 }
 
@@ -921,7 +815,6 @@
     padding: 0 12px;
   }
 
-  /* "Your Fables" is in the account menu, and the brand goes home. */
   .main-nav {
     display: none;
   }
@@ -935,31 +828,12 @@
     padding-right: 10px;
   }
 
-  .auth-art {
-    padding: 22px 20px;
-  }
-
-  .eyebrow,
-  .plan-art {
-    display: none;
-  }
-
-  .headline {
-    margin-top: 0;
-    font-size: 28px;
-  }
-
-  .headline + .motto {
-    margin-top: 10px;
-    font-size: 17px;
-  }
-
   .auth-panel {
     align-items: start;
     padding: 24px 20px 40px;
   }
 
-  .auth-form header h1 {
+  .auth-column h1 {
     font-size: 32px;
   }
 }
@@ -969,11 +843,11 @@
     padding: 0 14px;
   }
 
-  .account .cta .long {
+  .visitor a:last-child .long {
     display: none;
   }
 
-  .account .cta .short {
+  .visitor a:last-child .short {
     display: inline;
   }
 }

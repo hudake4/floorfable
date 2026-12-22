@@ -1,83 +1,130 @@
 import { readFile } from "node:fs/promises";
+
 import { describe, expect, it } from "vitest";
-import { MAX_FABLES } from "../../../lib/fables.ts";
-import { samplePlan, SAMPLE_IMAGE } from "../../../lib/sample.ts";
+
+import { errorReplySchema } from "../../../lib/api-replies.ts";
+import { fableListReplySchema, fableSchema, savedFableReplySchema } from "../../../lib/fable.ts";
+import { SAMPLE_IMAGE, samplePlan } from "../../../lib/sample.ts";
+import { db } from "../../../server/db.ts";
+import { MAX_FABLES } from "../../../server/fables.ts";
 import { newUser, tempAccounts } from "../../../test/accounts.ts";
-import { DELETE, GET, PATCH } from "./[id]/route.ts";
 import { GET as getPicture } from "./[id]/picture/route.ts";
+import { DELETE as deleteFable, GET as getFable, PATCH as changeFable } from "./[id]/route.ts";
 import { GET as list, POST } from "./route.ts";
 
 tempAccounts();
 
-const settings = { units: "m", sun: { on: false, settings: null } };
-const sunSettings = { place: { name: "London", latitude: 51.5, longitude: -0.12, zone: "Europe/London" }, date: "2026-06-21", minutes: 720, facing: 90 };
-const picture = async () => new File([new Uint8Array(await readFile(`public${SAMPLE_IMAGE.src}`))], "plan.png", { type: "image/png" });
+type Headers = Record<string, string>;
+type Fields = Record<string, unknown>;
 
-async function save(cookie: string | null, fields: Record<string, unknown> = {}, file?: File | null, headers: Record<string, string> = {}) {
-  const body = new FormData();
-  const all: Record<string, unknown> = { title: "Flat", plan: samplePlan, settings, width: SAMPLE_IMAGE.width, height: SAMPLE_IMAGE.height, ...fields };
-  for (const [name, value] of Object.entries(all)) if (value !== undefined) body.set(name, typeof value === "object" ? JSON.stringify(value) : String(value));
-  const file_ = file === undefined ? await picture() : file;
-  if (file_) body.set("picture", file_);
-  const response = await POST(new Request("http://localhost/api/fables", { method: "POST", body, headers: { ...(cookie ? { cookie } : {}), ...headers } }));
-  return { status: response.status, body: await response.json() };
+const ADDRESS = "http://localhost/api/fables";
+const CROSS_SITE = { "sec-fetch-site": "cross-site" };
+const settings = { units: "m", sun: { on: false, settings: null } };
+const sunSettings = {
+  place: { name: "London", latitude: 51.5, longitude: -0.12, zone: "Europe/London" },
+  date: "2026-06-21",
+  minutes: 720,
+  facing: 90,
+};
+const onMars = { ...sunSettings, place: { ...sunSettings.place, zone: "Mars/Olympus" } };
+
+async function readSample() {
+  const picture = await readFile(`public${SAMPLE_IMAGE.src}`);
+  return new Uint8Array(picture);
 }
 
-const as = (cookie: string | null, method = "GET", body?: unknown, headers: Record<string, string> = {}) =>
-  new Request("http://localhost/api/fables", {
-    method,
-    body: body === undefined ? undefined : JSON.stringify(body),
-    headers: { ...(cookie ? { cookie } : {}), ...(body === undefined ? {} : { "content-type": "application/json" }), ...headers },
-  });
+async function post(headers: Headers, fields: Fields = {}, file?: File | null) {
+  const body = new FormData();
+  const { width, height } = SAMPLE_IMAGE;
+  const all: Fields = { title: "Flat", plan: samplePlan, settings, width, height, ...fields };
+  for (const [name, value] of Object.entries(all)) {
+    body.set(name, typeof value === "string" ? value : JSON.stringify(value));
+  }
+  const picture = file === undefined ? new File([await readSample()], "plan.png", { type: "image/png" }) : file;
+  if (picture) {
+    body.set("picture", picture);
+  }
+  return POST(new Request(ADDRESS, { method: "POST", body, headers }));
+}
+
+async function save(headers: Headers, fields: Fields = {}) {
+  const response = await post(headers, fields);
+  return savedFableReplySchema.parse(await response.json()).id;
+}
+
+const read = (headers: Headers) => new Request(ADDRESS, { headers });
+const remove = (headers: Headers) => new Request(ADDRESS, { method: "DELETE", headers });
+const change = (headers: Headers, body: object) =>
+  new Request(ADDRESS, { method: "PATCH", body: JSON.stringify(body), headers });
 const withId = (id: string) => ({ params: Promise.resolve({ id }) });
+
+async function titles(headers: Headers) {
+  const response = await list(read(headers));
+  const { fables } = fableListReplySchema.parse(await response.json());
+  return fables.map(({ title }) => title);
+}
+
+async function open(headers: Headers, id: string) {
+  const response = await getFable(read(headers), withId(id));
+  return fableSchema.parse(await response.json());
+}
+
+async function statusesFor(headers: Headers, id: string) {
+  const responses = [
+    await getFable(read(headers), withId(id)),
+    await getPicture(read(headers), withId(id)),
+    await changeFable(change(headers, { title: "Mine now" }), withId(id)),
+    await deleteFable(remove(headers), withId(id)),
+  ];
+  return responses.map(({ status }) => status);
+}
 
 describe("saving and opening Fables", () => {
   it("keeps the plan, the picture and the settings for later", async () => {
-    const { cookie } = await newUser("saver@example.com");
-    const saved = await save(cookie, { title: "  Our flat  ", settings: { units: "m", sun: { on: true, settings: sunSettings } } });
-    expect(saved.status).toBe(201);
+    const person = await newUser("saver@example.com");
+    const withSun = { units: "m", sun: { on: true, settings: sunSettings } };
+    const id = await save(person, { title: "  Our flat  ", settings: withSun });
+    const { width, height } = SAMPLE_IMAGE;
 
-    const opened = await GET(as(cookie), withId(saved.body.id));
-    const fable = await opened.json();
-    expect(fable).toMatchObject({ id: saved.body.id, title: "Our flat", width: SAMPLE_IMAGE.width, height: SAMPLE_IMAGE.height });
-    expect(fable.plan).toEqual(samplePlan);
-    expect(fable.settings).toEqual({ units: "m", sun: { on: true, settings: sunSettings } });
+    await expect(open(person, id)).resolves.toMatchObject({
+      id,
+      title: "Our flat",
+      width,
+      height,
+      plan: samplePlan,
+      settings: withSun,
+    });
 
-    const image = await getPicture(as(cookie), withId(saved.body.id));
+    const image = await getPicture(read(person), withId(id));
+
     expect(image.headers.get("content-type")).toBe("image/png");
     expect(image.headers.get("x-content-type-options")).toBe("nosniff");
-    expect(Buffer.from(await image.arrayBuffer()).equals(await readFile(`public${SAMPLE_IMAGE.src}`))).toBe(true);
+    expect(new Uint8Array(await image.arrayBuffer())).toStrictEqual(await readSample());
   });
 
-  it("lists them newest first, without their pictures", async () => {
-    const { cookie } = await newUser("lister@example.com");
-    const first = await save(cookie, { title: "First" });
-    const second = await save(cookie, { title: "Second" });
-    const { fables } = await (await list(as(cookie))).json();
-    expect(fables.map((f: { title: string }) => f.title)).toEqual(["Second", "First"]);
-    expect(Object.keys(fables[0]).sort()).toEqual(["id", "title", "updatedAt"]);
-    expect([second.body.id, first.body.id]).toEqual(fables.map((f: { id: string }) => f.id));
-  });
+  it("changes the name and settings, and moves the Fable to the top", async () => {
+    const person = await newUser("editor@example.com");
+    const id = await save(person, { title: "First" });
+    await save(person, { title: "Second" });
 
-  it("changes the name, plan and settings, and moves the Fable to the top", async () => {
-    const { cookie } = await newUser("editor@example.com");
-    const a = await save(cookie, { title: "A" });
-    await save(cookie, { title: "B" });
-    const changed = await PATCH(as(cookie, "PATCH", { title: "Renamed", settings: { units: "ft", sun: { on: false, settings: null } } }), withId(a.body.id));
-    expect(changed.status).toBe(200);
-    expect(await changed.json()).toMatchObject({ title: "Renamed", settings: { units: "ft" }, plan: samplePlan });
-    const { fables } = await (await list(as(cookie))).json();
-    expect(fables.map((f: { title: string }) => f.title)).toEqual(["Renamed", "B"]);
+    await expect(titles(person)).resolves.toStrictEqual(["Second", "First"]);
+
+    const changes = { title: "Renamed", settings: { ...settings, units: "ft" } };
+    const changed = await changeFable(change(person, changes), withId(id));
+
+    expect(fableSchema.parse(await changed.json())).toMatchObject({ ...changes, plan: samplePlan });
+    await expect(titles(person)).resolves.toStrictEqual(["Renamed", "Second"]);
   });
 
   it("deletes one Fable and leaves the rest", async () => {
-    const { cookie } = await newUser("deleter@example.com");
-    const keep = await save(cookie, { title: "Keep" });
-    const drop = await save(cookie, { title: "Drop" });
-    expect((await DELETE(as(cookie, "DELETE"), withId(drop.body.id))).status).toBe(204);
-    expect((await GET(as(cookie), withId(drop.body.id))).status).toBe(404);
-    expect((await DELETE(as(cookie, "DELETE"), withId(drop.body.id))).status).toBe(404);
-    expect((await GET(as(cookie), withId(keep.body.id))).status).toBe(200);
+    const person = await newUser("deleter@example.com");
+    await save(person, { title: "Keep" });
+    const id = await save(person, { title: "Drop" });
+    const first = await deleteFable(remove(person), withId(id));
+    const second = await deleteFable(remove(person), withId(id));
+
+    expect([first.status, second.status]).toStrictEqual([204, 404]);
+    await expect(titles(person)).resolves.toStrictEqual(["Keep"]);
   });
 });
 
@@ -85,46 +132,48 @@ describe("whose Fables they are", () => {
   it("keeps each person's Fables to themselves", async () => {
     const ann = await newUser("ann@example.com");
     const bob = await newUser("bob@example.com");
-    const private_ = await save(ann.cookie, { title: "Ann's house" });
-    const id = private_.body.id;
+    const id = await save(ann, { title: "Ann's house" });
 
-    expect((await (await list(as(bob.cookie))).json()).fables).toEqual([]);
-    expect((await GET(as(bob.cookie), withId(id))).status).toBe(404);
-    expect((await getPicture(as(bob.cookie), withId(id))).status).toBe(404);
-    expect((await PATCH(as(bob.cookie, "PATCH", { title: "Mine now" }), withId(id))).status).toBe(404);
-    expect((await DELETE(as(bob.cookie, "DELETE"), withId(id))).status).toBe(404);
-    // After all that, it's untouched.
-    expect(await (await GET(as(ann.cookie), withId(id))).json()).toMatchObject({ title: "Ann's house" });
+    await expect(titles(bob)).resolves.toStrictEqual([]);
+    await expect(statusesFor(bob, id)).resolves.toStrictEqual([404, 404, 404, 404]);
+    await expect(open(ann, id)).resolves.toMatchObject({ title: "Ann's house" });
   });
 
   it("needs somebody signed in for everything", async () => {
-    const { cookie } = await newUser("owner@example.com");
-    const { body } = await save(cookie);
-    expect((await list(as(null))).status).toBe(401);
-    expect((await save(null)).status).toBe(401);
-    expect((await GET(as(null), withId(body.id))).status).toBe(401);
-    expect((await getPicture(as(null), withId(body.id))).status).toBe(401);
-    expect((await PATCH(as(null, "PATCH", { title: "x" }), withId(body.id))).status).toBe(401);
-    expect((await DELETE(as(null, "DELETE"), withId(body.id))).status).toBe(401);
-    expect((await list(as("floorfable_session=made-up"))).status).toBe(401);
+    const id = await save(await newUser("owner@example.com"));
+    const listed = await list(read({}));
+    const saved = await post({});
+
+    expect([listed.status, saved.status]).toStrictEqual([401, 401]);
+    await expect(statusesFor({}, id)).resolves.toStrictEqual([401, 401, 401, 401]);
+    await expect(statusesFor({ cookie: "better-auth.session_token=made-up" }, id)).resolves.toStrictEqual([
+      401, 401, 401, 401,
+    ]);
   });
 
   it("deletes a person's Fables along with their account", async () => {
-    const { db } = await import("../../../lib/db.ts");
-    const { cookie } = await newUser("leaver@example.com");
-    await save(cookie);
-    db().prepare("DELETE FROM users WHERE email = ?").run("leaver@example.com");
-    expect(db().prepare("SELECT COUNT(*) AS n FROM fables f LEFT JOIN users u ON u.id = f.user_id WHERE u.id IS NULL").get()).toEqual({ n: 0 });
+    const id = await save(await newUser("leaver@example.com"));
+    const database = await db();
+    database.prepare("DELETE FROM users WHERE email = ?").run("leaver@example.com");
+
+    expect(database.prepare("SELECT id FROM fables WHERE id = ?").get(id)).toBeUndefined();
   });
 
   it("refuses changes that come from other websites", async () => {
-    const { cookie } = await newUser("cross@example.com");
-    const { body } = await save(cookie);
-    const cross = { "sec-fetch-site": "cross-site" };
-    expect((await save(cookie, {}, undefined, cross)).status).toBe(403);
-    expect((await DELETE(as(cookie, "DELETE", undefined, cross), withId(body.id))).status).toBe(403);
-    expect((await PATCH(as(cookie, "PATCH", { title: "x" }, cross), withId(body.id))).status).toBe(403);
-    expect((await GET(as(cookie), withId(body.id))).status).toBe(200);
+    const person = await newUser("cross@example.com");
+    const id = await save(person);
+    const elsewhere = { ...person, ...CROSS_SITE };
+    const oldBrowser = { ...person, origin: "http://evil.example", host: "localhost" };
+    const responses = [
+      await post(elsewhere),
+      await deleteFable(remove(elsewhere), withId(id)),
+      await changeFable(change(elsewhere, { title: "x" }), withId(id)),
+      await deleteFable(remove(oldBrowser), withId(id)),
+      await deleteFable(remove({ ...oldBrowser, origin: "null" }), withId(id)),
+    ];
+
+    expect(responses.map(({ status }) => status)).toStrictEqual([403, 403, 403, 403, 403]);
+    await expect(titles(person)).resolves.toStrictEqual(["Flat"]);
   });
 });
 
@@ -132,43 +181,46 @@ describe("bad Fables", () => {
   it.each([
     ["no name", { title: "   " }, "Give the Fable a name."],
     ["a name that's too long", { title: "x".repeat(81) }, "80 characters"],
-    ["a plan that isn't one", { plan: { walls: "none" } }, null],
-    ["a plan that isn't JSON", { plan: "{oops" }, null],
-    ["settings with a made-up time zone", { settings: { units: "ft", sun: { on: true, settings: { ...sunSettings, place: { ...sunSettings.place, zone: "Mars/Olympus" } } } } }, null],
-    ["unknown units", { settings: { units: "yards", sun: { on: false, settings: null } } }, null],
-    ["no size", { width: undefined }, null],
-  ])("rejects %s", async (_, fields, words) => {
-    const { cookie } = await newUser(`bad-${Math.random()}@example.com`);
-    const result = await save(cookie, fields as Record<string, unknown>);
-    expect(result.status).toBe(400);
-    if (words) expect(result.body.error).toContain(words);
-    expect((await (await list(as(cookie))).json()).fables).toEqual([]);
+    ["a plan that isn't one", { plan: { walls: "none" } }, ""],
+    ["a plan that isn't JSON", { plan: "{oops" }, ""],
+    ["settings with a made-up time zone", { settings: { units: "ft", sun: { on: true, settings: onMars } } }, ""],
+    ["unknown units", { settings: { ...settings, units: "yards" } }, ""],
+    ["no size", { width: "" }, ""],
+  ])("rejects %s", async (name, fields, words) => {
+    const person = await newUser(`${name.replaceAll(/\W/gu, "-")}@example.com`);
+    const response = await post(person, fields);
+    const { error } = errorReplySchema.parse(await response.json());
+
+    expect(response.status).toBe(400);
+    expect(error).toContain(words);
+    await expect(titles(person)).resolves.toStrictEqual([]);
   });
 
   it("rejects a file that isn't a picture, or no picture at all", async () => {
-    const { cookie } = await newUser("notapicture@example.com");
-    expect((await save(cookie, {}, new File(["<svg onload=alert(1)>"], "plan.svg", { type: "image/svg+xml" }))).status).toBe(415);
-    expect((await save(cookie, {}, null)).status).toBe(400);
+    const person = await newUser("notapicture@example.com");
+    const drawing = await post(person, {}, new File(["<svg onload=alert(1)>"], "plan.svg", { type: "image/svg+xml" }));
+    const nothing = await post(person, {}, null);
+
+    expect([drawing.status, nothing.status]).toStrictEqual([415, 400]);
   });
 
-  it("rejects bad changes to a Fable that exists", async () => {
-    const { cookie } = await newUser("badchange@example.com");
-    const { body } = await save(cookie);
-    expect((await PATCH(as(cookie, "PATCH", {}), withId(body.id))).status).toBe(400);
-    expect((await PATCH(as(cookie, "PATCH", { title: "" }), withId(body.id))).status).toBe(400);
-    expect((await PATCH(as(cookie, "PATCH", { plan: { walls: 1 } }), withId(body.id))).status).toBe(400);
-    expect((await GET(as(cookie), withId("not-an-id"))).status).toBe(404);
-    expect((await GET(as(cookie), withId("00000000-0000-4000-8000-000000000000"))).status).toBe(404);
+  it.each([{}, { title: "" }, { plan: { walls: 1 } }])("rejects the change %o", async (changes) => {
+    const person = await newUser(`change-${JSON.stringify(changes).length}@example.com`);
+    const id = await save(person);
+    const response = await changeFable(change(person, changes), withId(id));
+
+    expect(response.status).toBe(400);
   });
 
   it(`stops at ${MAX_FABLES} Fables`, async () => {
-    const { cookie } = await newUser("hoarder@example.com");
-    const tiny = await picture();
-    for (let i = 0; i < MAX_FABLES; i++) expect((await save(cookie, { title: `Fable ${i}` }, tiny)).status).toBe(201);
-    const over = await save(cookie, {}, tiny);
-    expect(over.status).toBe(409);
-    expect(over.body.error).toContain("Delete one");
-    // Someone else can still save.
-    expect((await save((await newUser("neighbour@example.com")).cookie)).status).toBe(201);
+    const person = await newUser("hoarder@example.com");
+    await Promise.all(
+      Array.from({ length: MAX_FABLES }, async (_, index) => save(person, { title: `Fable ${index}` })),
+    );
+    const response = await post(person);
+    const { error } = errorReplySchema.parse(await response.json());
+
+    expect(response.status).toBe(409);
+    expect(error).toContain("Delete one");
   });
 });

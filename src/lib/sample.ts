@@ -1,33 +1,49 @@
-import type { Pixel, RawPlan, RoomKind } from "./plan/schema.ts";
-
-/**
- * A made-up apartment, laid out in feet. `npm run make-sample` draws it as
- * public/sample-plan.png, and the app shows it before anyone uploads a plan.
- */
-export const SAMPLE_IMAGE = { src: "/sample-plan.png", width: 1500, height: 1160 };
+import type { OpeningKind, Pixel, RawPlan, RoomKind } from "./plan/schema.ts";
 
 type Feet = [x: number, y: number];
-const px = ([x, y]: Feet): Pixel => ({ x: 150 + x * 30, y: 160 + y * 30 });
 
-const wall = (from: Feet, to: Feet, exterior = false) => ({ start: px(from), end: px(to), thickness: exterior ? 20 : 12, exterior });
-const opening = (kind: RawPlan["openings"][number]["kind"], from: Feet, to: Feet) => ({ kind, start: px(from), end: px(to) });
-const room = (name: string, kind: RoomKind, ...corners: Feet[]) => ({ name, kind, corners: corners.map(px) });
-const span = (feet: number, from: Feet, to: Feet) => ({ meters: feet * 0.3048, start: px(from), end: px(to) });
+const METERS_PER_FOOT = 0.3048;
+const PIXELS_PER_FOOT = 30;
+export const SAMPLE_IMAGE = { src: "/sample-plan.png", width: 1500, height: 1160 };
+
+function toPixel([x, y]: Feet): Pixel {
+  return { x: 150 + x * PIXELS_PER_FOOT, y: 160 + y * PIXELS_PER_FOOT };
+}
+
+function outerWall(from: Feet, to: Feet): RawPlan["walls"][number] {
+  return { start: toPixel(from), end: toPixel(to), thickness: 20, exterior: true };
+}
+
+function innerWall(from: Feet, to: Feet): RawPlan["walls"][number] {
+  return { start: toPixel(from), end: toPixel(to), thickness: 12, exterior: false };
+}
+
+function opening(kind: OpeningKind, from: Feet, to: Feet): RawPlan["openings"][number] {
+  return { kind, start: toPixel(from), end: toPixel(to) };
+}
+
+function room(name: string, kind: RoomKind, ...corners: Feet[]): RawPlan["rooms"][number] {
+  return { name, kind, corners: corners.map((corner) => toPixel(corner)) };
+}
+
+function span(feet: number, from: Feet, to: Feet): RawPlan["dimensions"][number] {
+  return { meters: feet * METERS_PER_FOOT, start: toPixel(from), end: toPixel(to) };
+}
 
 export const samplePlan: RawPlan = {
   problem: null,
   dimensions: [span(40, [0, 0], [40, 0]), span(28, [0, 0], [0, 28])],
   estimated_width_meters: null,
   walls: [
-    wall([0, 0], [40, 0], true),
-    wall([40, 0], [40, 28], true),
-    wall([40, 28], [0, 28], true),
-    wall([0, 28], [0, 0], true),
-    wall([0, 12], [40, 12]),
-    wall([14, 0], [14, 12]),
-    wall([22, 0], [22, 12]),
-    wall([14, 8], [22, 8]),
-    wall([22, 12], [22, 28]),
+    outerWall([0, 0], [40, 0]),
+    outerWall([40, 0], [40, 28]),
+    outerWall([40, 28], [0, 28]),
+    outerWall([0, 28], [0, 0]),
+    innerWall([0, 12], [40, 12]),
+    innerWall([14, 0], [14, 12]),
+    innerWall([22, 0], [22, 12]),
+    innerWall([14, 8], [22, 8]),
+    innerWall([22, 12], [22, 28]),
   ],
   openings: [
     opening("door", [3, 28], [6, 28]),

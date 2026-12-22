@@ -155,15 +155,11 @@ button {
   width: 44px;
   height: 24px;
   border-radius: 12px;
-  background:
-    radial-gradient(circle at 12px 12px, var(--paper) 8.5px, transparent 9px),
-    var(--ink-soft);
+  background: radial-gradient(circle at 12px 12px, var(--paper) 8.5px, transparent 9px), var(--ink-soft);
 }
 
 .sun-toggle[aria-checked="true"]::after {
-  background:
-    radial-gradient(circle at 32px 12px, var(--ink) 8.5px, transparent 9px),
-    var(--pencil);
+  background: radial-gradient(circle at 32px 12px, var(--ink) 8.5px, transparent 9px), var(--pencil);
 }
 
 .sun-controls {
@@ -272,10 +268,8 @@ button {
   transition: opacity 0.4s;
 }
 
-/* See-through rather than hidden, so screen readers can still read them out. */
 .room-labels.rising {
   opacity: 0;
-  /* Fades in, but never out. */
   transition: none;
 }
 
@@ -288,7 +282,9 @@ button {
   font-size: 13px;
   line-height: 1.25;
   white-space: nowrap;
-  text-shadow: 0 0 4px #fff, 0 0 8px #fff;
+  text-shadow:
+    0 0 4px #fff,
+    0 0 8px #fff;
 }
 
 .room-labels strong {
@@ -344,6 +340,29 @@ h2 {
   font-weight: 650;
 }
 
+.visitor-actions a {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 2px solid var(--pencil);
+  border-radius: 6px;
+  background: var(--pencil);
+  color: inherit;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.visitor-actions a:hover {
+  border-color: #ffc84d;
+  background: #ffc84d;
+}
+
+.visitor-actions a + a {
+  border-color: var(--ink);
+  background: none;
+}
+
 .primary:hover {
   background: #ffc84d;
 }
@@ -382,7 +401,6 @@ h2 {
   background: none;
 }
 
-/* A strip of measuring tape that slides while Claude is reading. */
 .tape {
   height: 22px;
   background:
@@ -394,7 +412,10 @@ h2 {
 
 @keyframes tape {
   to {
-    background-position: -40px 100%, -40px 100%, 0 0;
+    background-position:
+      -40px 100%,
+      -40px 100%,
+      0 0;
   }
 }
 
@@ -658,7 +679,6 @@ ul {
     animation: none;
   }
 
-  /* There's no flight to skip. */
   .hint .skip {
     display: none;
   }
@@ -674,7 +694,6 @@ ul {
   font-size: 14px;
 }
 
-.fables form,
 .fables .save {
   display: grid;
   gap: 8px;
@@ -712,14 +731,6 @@ ul {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-.fables a.primary,
-.fables a.secondary {
-  display: inline-grid;
-  place-items: center;
-  color: inherit;
-  text-decoration: none;
 }
 
 .fables .secondary {

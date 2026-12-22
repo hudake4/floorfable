@@ -1,16 +1,21 @@
-import { getPicture } from "../../../../../lib/fables.ts";
-import { fail, requireUser } from "../../../../../lib/requests.ts";
+import { getPicture } from "../../../../../server/fables.ts";
+import { fail, requireUser } from "../../../../../server/requests.ts";
 
 export const runtime = "nodejs";
 
-/** The floor plan's picture, as it was uploaded. */
-export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const user = requireUser(request);
-  if (user instanceof Response) return user;
+type Context = { params: Promise<{ id: string }> };
+
+export async function GET(request: Request, { params }: Context): Promise<Response> {
+  const user = await requireUser(request);
+  if (user instanceof Response) {
+    return user;
+  }
   const { id } = await params;
-  const picture = /^[0-9a-f-]{36}$/.test(id) ? getPicture(user.id, id) : null;
-  if (!picture) return fail(404, "That Fable isn't saved any more.");
-  return new Response(Buffer.from(picture.data), {
+  const picture = await getPicture(user.id, id);
+  if (!picture) {
+    return fail(404, "That Fable isn't saved any more.");
+  }
+  return new Response(picture.data, {
     headers: {
       "content-type": picture.type,
       "cache-control": "private, no-store",

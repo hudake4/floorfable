@@ -1,0 +1,49 @@
+import { useRef } from "react";
+import type { ReactNode, RefObject } from "react";
+
+import type { Plan } from "../../lib/plan/model.ts";
+import type { Units } from "../../lib/plan/units.ts";
+import type { SunSettings } from "../../lib/sun.ts";
+import { Effects } from "./effects/Effects.tsx";
+import type { EntryRef } from "./entry.ts";
+import { Ground } from "./Ground.tsx";
+import { HomeModel } from "./HomeModel.tsx";
+import { Lighting } from "./Lighting.tsx";
+import { Overview } from "./Overview.tsx";
+import { RedrawAfterLoss } from "./RedrawAfterLoss.tsx";
+import { notRisen } from "./rise.ts";
+import { RiseClock } from "./RiseClock.tsx";
+import type { HeldActions } from "./walk-actions.ts";
+import { Walker } from "./Walker.tsx";
+
+type SceneProps = {
+  plan: Plan;
+  size: number;
+  walking: boolean;
+  units: Units;
+  sun: SunSettings | null;
+  held: HeldActions;
+  entry: EntryRef;
+  labels: RefObject<HTMLDivElement | null>;
+  onLeaveWalk: () => void;
+};
+
+export function Scene(props: SceneProps): ReactNode {
+  const { plan, size, walking, units, sun, held, entry, labels, onLeaveWalk } = props;
+  const rise = useRef(notRisen());
+  return (
+    <>
+      <RiseClock plan={plan} rise={rise} walking={walking} />
+      <Lighting sun={sun} plan={plan} size={size} walking={walking} entry={entry} rise={rise} />
+      <Ground plan={plan} size={size} units={units} arrowFacing={sun && !walking ? sun.facing : null} />
+      <HomeModel plan={plan} walking={walking} entry={entry} rise={rise} />
+      {walking ? (
+        <Walker plan={plan} held={held} entry={entry} onLeave={onLeaveWalk} />
+      ) : (
+        <Overview plan={plan} size={size} labels={labels} rise={rise} />
+      )}
+      <Effects walking={walking} reach={Math.hypot(plan.width, plan.depth) / 2 + size * 0.15} />
+      <RedrawAfterLoss />
+    </>
+  );
+}

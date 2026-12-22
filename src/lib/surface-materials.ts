@@ -35,7 +35,8 @@ export function makeSurfaceMaterials(kinds: RoomKind[]): SurfaceMaterials {
 
   const floors = new Map<SurfaceName, THREE.MeshStandardMaterial>();
   for (const name of new Set(kinds.map(floorFor))) floors.set(name, make(name, { side: THREE.DoubleSide }));
-  const ceiling = make("plaster", { side: THREE.DoubleSide });
+  // Seen only from below, so the camera can look and fly in through it from above.
+  const ceiling = make("plaster", { side: THREE.FrontSide });
   // White here, because the walls' corners carry their own colours.
   const walls = make("plaster", { color: "#ffffff", vertexColors: true, shadowSide: THREE.DoubleSide });
   const uses = [...floors, ["plaster", ceiling], ["plaster", walls]] as [SurfaceName, THREE.MeshStandardMaterial][];

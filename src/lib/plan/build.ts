@@ -39,6 +39,7 @@ export type Plan = {
 export const WALL_HEIGHT = 2.5;
 const DOOR_TOP = 2.05;
 const WINDOW_SILL = 0.9;
+export const GLASS_THICKNESS = 0.02;
 
 const AXIS_SNAP = Math.sin((3 * Math.PI) / 180);
 const JOIN_DISTANCE = 0.35;

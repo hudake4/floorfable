@@ -636,4 +636,9 @@ ul {
   .tape {
     animation: none;
   }
+
+  /* There's no flight to skip. */
+  .hint .skip {
+    display: none;
+  }
 }

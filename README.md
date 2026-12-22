@@ -40,6 +40,12 @@ The materials are scans from [Poly Haven](https://polyhaven.com), free for any u
 
 To swap a scan, change it in `src/lib/materials.ts`, run `node scripts/make-materials.ts`, and copy the average colour it prints back into that file.
 
+## Walking through
+
+**Walk through** flies you down from above and in through the front door, which takes about three seconds. A drag, a tap or any walking key skips to the end, and Esc takes you back above. If your system asks for reduced motion, you start at eye level straight away.
+
+Plans don't say which door is the front one, so `src/lib/plan/entrance.ts` works it out: a door from outside into a hallway if there is one, then a living room, then any other room. It never picks a garage door, and uses a door off a patio or balcony only if there's no other. If no door will do, or the way in is blocked, you come down from above into the largest room. `src/lib/plan/flight.ts` plans a path that stays clear of the walls.
+
 ## Sunlight
 
 The light is even by default. Switch on **Real sunlight** to see where the sun falls for any date, time and city, and press **Play the day** to watch it move. Set which way the top of the plan faces, or the sun will come in on the wrong side.

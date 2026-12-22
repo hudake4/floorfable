@@ -1,5 +1,5 @@
-import { invalidate, useThree } from "@react-three/fiber";
-import { createContext, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { invalidate, useFrame, useThree } from "@react-three/fiber";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three";
 import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
 import { ROOM_LIGHT_URL } from "../lib/materials.ts";
@@ -48,18 +48,34 @@ export function RoomLight({ children }: { children: ReactNode }) {
   return <HasPicture value={ready}>{children}</HasPicture>;
 }
 
+type AmbientProps = {
+  light: Daylight["sky"];
+  corners: number;
+  /** Starts from this light, and reaches the other one as `progress` goes from 0 to 1. */
+  from?: Daylight["sky"];
+  progress?: () => number;
+};
+
 /** Light from all around, with no shadows. `corners` shades walls by the way they face, so the corners between white walls can be seen. */
-export function Ambient({ light, corners }: { light: Daylight["sky"]; corners: number }) {
+export function Ambient({ light, corners, from = light, progress = () => 1 }: AmbientProps) {
   const scene = useThree((state) => state.scene);
-  const { room, sky } = splitAmbient(light, useContext(HasPicture));
-  useLayoutEffect(() => {
-    scene.environmentIntensity = room;
-  }, [scene, room]);
+  const hasPicture = useContext(HasPicture);
+  const [first, last] = [splitAmbient(from, hasPicture), splitAmbient(light, hasPicture)];
+  const even = useRef<THREE.HemisphereLight>(null);
+  useFrame(() => {
+    const t = progress();
+    scene.environmentIntensity = THREE.MathUtils.lerp(first.room, last.room, t);
+    even.current!.intensity = THREE.MathUtils.lerp(first.sky, last.sky, t);
+    even.current!.color.set(from.color).lerp(goal.set(light.color), t);
+    even.current!.groundColor.set(from.bounce).lerp(goal.set(light.bounce), t);
+  });
   return (
     <>
-      <hemisphereLight args={[light.color, light.bounce, sky]} />
+      <hemisphereLight ref={even} />
       <directionalLight position={[1, 1.6, 0.4]} color={light.color} intensity={corners} />
       <directionalLight position={[-0.3, 0.6, -1]} color={light.color} intensity={corners / 2} />
     </>
   );
 }
+
+const goal = new THREE.Color();

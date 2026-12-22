@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { US_CITIES, WORLD_CITIES } from "../lib/places.ts";
 import { HORIZON, localTime, sunAt, sunTimes, type Place, type SunSettings, type SunTimes } from "../lib/sun.ts";
+import { QualitySwitch } from "./QualitySwitch.tsx";
 
 const MY_LOCATION = "My location";
 const BEARINGS = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
@@ -18,6 +19,7 @@ export function SunPanel({ on, sun, onToggle, onChange }: Props) {
         <span>Real sunlight</span>
       </button>
       {on && sun && <Controls sun={sun} onChange={onChange} />}
+      <QualitySwitch />
     </div>
   );
 }

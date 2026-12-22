@@ -253,6 +253,16 @@ button {
   background: var(--ink);
 }
 
+.quality {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 14px;
+  border-top: 1px solid var(--paper-shade);
+  font-weight: 650;
+}
+
 .room-labels {
   position: absolute;
   inset: 0;

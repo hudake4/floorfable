@@ -4,6 +4,8 @@ import { OrbitControls } from "@react-three/drei";
 import { Canvas, invalidate, useFrame, useThree } from "@react-three/fiber";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import * as THREE from "three";
+import { GLASS } from "../lib/effects.ts";
+import { beforeFilm } from "../lib/film.ts";
 import { GLASS_THICKNESS, wallPieces, WALL_HEIGHT, type Plan, type Room, type Spot, type Wall } from "../lib/plan/build.ts";
 import { findRoof } from "../lib/plan/roof.ts";
 import { formatArea, type Units } from "../lib/plan/units.ts";
@@ -12,11 +14,14 @@ import { planArrival } from "../lib/plan/entrance.ts";
 import { EYE_HEIGHT, findBarriers, forward, step } from "../lib/plan/walk.ts";
 import { daylight, sunAt, sunDirection, type SunSettings } from "../lib/sun.ts";
 import { Ceilings } from "./Ceilings.tsx";
+import { Effects } from "./Effects.tsx";
 import { Ambient, RoomLight } from "./RoomLight.tsx";
 import { useSurfaces } from "./useSurfaces.ts";
 import { onTheGround, useFlight, type Entry } from "./useFlight.ts";
 
 const MAT = "#1e5a4e";
+/** Lighter than MAT, because the lighting deepens dark colours. In even light it comes out as MAT. */
+const MAT_CLOTH = "#2b5f53";
 const MAT_LINE = "#4b8a7a";
 const SKY = "#cfe2e8";
 const WALK_SPEED = 2.2;
@@ -34,13 +39,15 @@ export function Stage({ plan, mode, units, sun, onLeaveWalk }: Props) {
 
   return (
     <>
-      <Canvas shadows="percentage" dpr={[1, 2]} frameloop="demand" camera={{ fov: 40, near: 0.05, far: size * 12 }}>
+      {/* Flat and without antialiasing, because Effects does both. */}
+      <Canvas flat gl={{ antialias: false }} shadows="percentage" dpr={[1, 2]} frameloop="demand" camera={{ fov: 40, near: 0.05, far: size * 12 }}>
         <RoomLight>{sun ? <Sunlight sun={sun} plan={plan} size={size} walking={walking} /> : <EvenLight walking={walking} entry={entry} />}</RoomLight>
         <Mat size={size} cell={units === "ft" ? 0.9144 : 1} />
         {sun && !walking && <NorthArrow plan={plan} facing={sun.facing} />}
         <Home plan={plan} walking={walking} entry={entry} />
         {walking ? <Walker plan={plan} held={held.current} entry={entry} onLeave={onLeaveWalk} /> : <Overview plan={plan} size={size} />}
         {!walking && <LabelTracker rooms={plan.rooms} labels={labels} />}
+        <Effects walking={walking} reach={Math.hypot(plan.width, plan.depth) / 2 + size * 0.15} />
         <RedrawAfterLoss />
       </Canvas>
       {!walking && (
@@ -69,7 +76,7 @@ function RedrawAfterLoss() {
   return null;
 }
 
-const [ABOVE, INSIDE] = [new THREE.Color(MAT), new THREE.Color(SKY)];
+const [ABOVE, INSIDE] = [beforeFilm(MAT), beforeFilm(SKY)];
 const OVERVIEW_LIGHT = { color: "#ffffff", bounce: "#b9c4ba", intensity: 2 };
 const WALKING_LIGHT = { color: "#ffffff", bounce: "#f1ede4", intensity: 2.3 };
 
@@ -83,7 +90,7 @@ function EvenLight({ walking, entry }: { walking: boolean; entry: RefObject<Entr
   });
   return (
     <>
-      <color ref={view} attach="background" args={[MAT]} />
+      <color ref={view} attach="background" args={[ABOVE]} />
       <Ambient light={WALKING_LIGHT} from={OVERVIEW_LIGHT} progress={progress} corners={0.8} />
     </>
   );
@@ -94,6 +101,7 @@ function Sunlight({ sun, plan, size, walking }: { sun: SunSettings; plan: Plan; 
   const position = sunAt(sun);
   const [x, y, z] = sunDirection(position, sun.facing);
   const light = daylight(position.altitude);
+  const view = useMemo(() => beforeFilm(light.view), [light.view]);
   // Shadows fall along the light, so a box around the home holds them all. It only needs to be long enough for a low sun.
   const reach = Math.hypot(plan.width, plan.depth) / 2 + 2;
   const away = reach * 2;
@@ -118,8 +126,8 @@ function Sunlight({ sun, plan, size, walking }: { sun: SunSettings; plan: Plan; 
 
   return (
     <>
-      <color attach="background" args={[light.view]} />
-      <fog attach="fog" args={[light.view, size * 6, size * 11]} />
+      <color attach="background" args={[view]} />
+      <fog attach="fog" args={[view, size * 6, size * 11]} />
       <Ambient light={light.sky} corners={light.sky.intensity * 0.3} />
       <directionalLight
         ref={lamp}
@@ -208,9 +216,18 @@ function Mat({ size, cell }: { size: number; cell: number }) {
     <group position-y={-0.03}>
       <mesh rotation-x={-Math.PI / 2} receiveShadow>
         <planeGeometry args={[size * 40, size * 40]} />
-        <meshStandardMaterial color={MAT} roughness={1} />
+        <meshStandardMaterial color={MAT_CLOTH} roughness={1} />
       </mesh>
-      <gridHelper key={cells} args={[cells * cell, cells, MAT_LINE, MAT_LINE]} position-y={0.005} />
+      {/* Faint, so distant lines don't shimmer. Without depth, so they don't catch corner shadows. First of the see-through things, so glass covers them. */}
+      <gridHelper
+        key={cells}
+        args={[cells * cell, cells, MAT_LINE, MAT_LINE]}
+        position-y={0.005}
+        renderOrder={-1}
+        material-transparent
+        material-opacity={0.5}
+        material-depthWrite={false}
+      />
     </group>
   );
 }
@@ -258,7 +275,7 @@ function Walls({ walls, material }: { walls: Wall[]; material: THREE.Material })
             return (
               <mesh key={`${w}-${i}`} position={position} rotation-y={angle}>
                 <boxGeometry args={[p.to - p.from, p.top - p.bottom, GLASS_THICKNESS]} />
-                <meshStandardMaterial color="#a9d3e0" transparent opacity={0.35} roughness={0.1} />
+                <meshStandardMaterial {...GLASS} color="#a9d3e0" opacity={0.25} roughness={0.1} />
               </mesh>
             );
           }),

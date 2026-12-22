@@ -52,6 +52,19 @@ The light is even by default. Switch on **Real sunlight** to see where the sun f
 
 `src/lib/sun.ts` works out the sun's position, and `src/lib/plan/roof.ts` adds an unseen roof so the sun only gets in through windows and open doors. Every door stands open, including the garage's. Direct sun is accurate; light bouncing around a room is only approximated, so rooms without windows look brighter than they would be. Neighbouring buildings, trees and roof overhangs aren't included. All of this runs in the browser and costs nothing.
 
+## Lighting quality
+
+The view has two quality levels, set under **Quality**:
+
+| | Corner shadows | Film-style colour | Glow around bright windows | Distance blur, from above only |
+| --- | --- | --- | --- | --- |
+| **High** | finer | yes | yes | yes |
+| **Low** | yes | yes | no | no |
+
+The first visit starts on High, or on Low for touch screens and devices with two cores or 2 GB of memory. If frames then prove slow, below about 40 a second, it drops to Low until the page is reloaded. A level you pick yourself is remembered in the browser and never overruled.
+
+`src/lib/quality.ts` holds these rules and `src/lib/use-quality.ts` the level in use; anything that should differ between levels calls `useQuality()`. `src/components/Effects.tsx` sets up the effects, which draw only when the view does. `three` stays below 0.188 because `postprocessing` needs it to.
+
 Reloading the page goes back to the sample. Readings are kept in `.cache/readings`, so uploading the same picture again is instant and free. Delete that folder to clear them.
 
 ## What a reading costs

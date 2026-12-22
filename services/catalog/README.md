@@ -20,7 +20,8 @@ With Docker:
 ```bash
 cd services/catalog
 cp .env.example .env          # then change the passwords and the token
-docker compose up --build
+docker compose up --build --detach --wait
+CATALOG_API_TOKEN=$(grep '^CATALOG_API_TOKEN=' .env | cut -d= -f2-)
 curl -H "Authorization: Bearer $CATALOG_API_TOKEN" 'http://127.0.0.1:4100/v1/products?category=sofa'
 ```
 

@@ -1,0 +1,112 @@
+{
+ "products": [
+  {
+   "id": 10715602452782,
+   "title": "Felix Rug",
+   "handle": "felix-rug",
+   "body_html": "<p><meta charset=\"utf-8\"><span data-sheets-root=\"1\">Felix doesn't try too hard, it just shows up looking good. A modern geometric pattern in a warm Camel colorway, woven with the kind of texture that makes a room feel considered without screaming \"I redecorated.\" The flat weave construction keeps it low-profile underfoot, and 100% polypropylene means you can spill on it, scrub it, and roll it into a new place without a second thought. Your floors, but better.</span></p>\n<ul>\n<li><span data-sheets-root=\"1\">100% polypropylene</span></li>\n<li><span data-sheets-root=\"1\">0.75\" pile height</span></li>\n<li><span data-sheets-root=\"1\">Machine woven in Turkey</span></li>\n</ul>",
+   "vendor": "Weft",
+   "product_type": "Rugs",
+   "variants": [
+    {
+     "id": 52654836711726,
+     "title": "Camel / 2'7\" x 8'",
+     "sku": "MG9S-278",
+     "price": "118.00",
+     "compare_at_price": "169.00",
+     "available": true
+    },
+    {
+     "id": 52654836744494,
+     "title": "Camel / 5'3\"x7'",
+     "sku": "MG9S-537",
+     "price": "314.00",
+     "compare_at_price": "449.00",
+     "available": true
+    },
+    {
+     "id": 52654836777262,
+     "title": "Camel / 6'7\" x 9'",
+     "sku": "MG9S-679",
+     "price": "216.00",
+     "compare_at_price": "309.00",
+     "available": true
+    },
+    {
+     "id": 52654836810030,
+     "title": "Camel / 7'10\" x 10'",
+     "sku": "MG9S-71010",
+     "price": "412.00",
+     "compare_at_price": "589.00",
+     "available": true
+    }
+   ],
+   "images": [
+    {
+     "src": "https://cdn.shopify.com/s/files/1/0932/3220/2030/files/MG9S-679_42055619-9720-4415-819a-a2c1c5504d33.jpg?v=1789509366",
+     "position": 1
+    },
+    {
+     "src": "https://cdn.shopify.com/s/files/1/0932/3220/2030/files/Felix-_mg9s-front.jpg?v=1789507369",
+     "position": 2
+    }
+   ]
+  },
+  {
+   "id": 9835467637038,
+   "title": "Relay Outdoor Coffee Table",
+   "handle": "relay-outdoor-coffee-table",
+   "body_html": "<p>The Relay Outdoor All-Weather Coffee Table is an essential component of your outdoor lounging experience. Perfect for morning coffees or serving as a convenient place for poolside essentials, this table is a versatile addition to your patio. It boasts a durable, powder-coated aluminum construction and a self-draining tabletop, providing the resilience needed for outdoor use. Paired with the rest of the Relay Collection, it adds a harmonious, finished touch to your outdoor setup. | Burrow Relay Outdoor Coffee Table</p>",
+   "vendor": "Burrow",
+   "product_type": "Outdoor Furniture",
+   "variants": [
+    {
+     "id": 50485149008174,
+     "title": "Shale - All Weather Fabric",
+     "sku": "ODRTB-RCT-RY-SH",
+     "price": "325.00",
+     "compare_at_price": "649.00",
+     "available": true
+    }
+   ],
+   "images": [
+    {
+     "src": "https://cdn.shopify.com/s/files/1/0932/3220/2030/files/Relay-Sofa-Shale.jpg?v=1763413727",
+     "position": 1
+    },
+    {
+     "src": "https://cdn.shopify.com/s/files/1/0932/3220/2030/files/OLRTB-RCCT-RY-SALM.png?v=1750163533",
+     "position": 2
+    }
+   ]
+  },
+  {
+   "id": 9839091646766,
+   "title": "Title Triple Fully Open Bookshelf",
+   "handle": "title-triple-fully-open-bookshelf",
+   "body_html": "<p>Introducing the next evolution in Burrow storage: a sleek, modular shelving system that blends form and function with signature mid-century modern style. Designed to adapt to your space—and your life—this system combines open wall shelves, closed-door storage, and even a streamlined desk option. Choose from open and closed modules to curate your ideal balance of display and concealment. The modular design means it’s just as at home in a studio apartment as it is in a full-size living room or home office—expand it, rearrange it, and make it yours.</p>",
+   "vendor": "Burrow",
+   "product_type": "Shelving",
+   "variants": [
+    {
+     "id": 50546638815534,
+     "title": "Oak - Wood",
+     "sku": "LRSR-BS-TL-FO3-OK",
+     "price": "1613.00",
+     "compare_at_price": "2689.00",
+     "available": true
+    }
+   ],
+   "images": [
+    {
+     "src": "https://cdn.shopify.com/s/files/1/0932/3220/2030/files/Title-Shelving_1.jpg?v=1754592720",
+     "position": 1
+    },
+    {
+     "src": "https://cdn.shopify.com/s/files/1/0932/3220/2030/files/LRSR-BS-TL-FO3-OK_angle.jpg?v=1750187004",
+     "position": 2
+    }
+   ]
+  }
+ ]
+}

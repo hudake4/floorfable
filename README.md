@@ -65,14 +65,9 @@ Prices include the caching discount; a one-off reading costs up to half a cent m
 
 ## Furniture catalog
 
-A separate service, in `services/catalog`, reads furniture stores in the background and keeps the pictures, sizes, prices and categories (sofa, coffee table and so on) in a saved catalog. The app asks it for furniture through a small internal API, so shoppers never wait on a store. Furniture search in the app isn't connected to it yet.
+A separate service, in `services/catalog`, reads furniture stores in the background and publishes the products that can be placed in a room: a picture of our own, a description, a category and a full width, depth and height for each option. The app asks it over HTTP through `src/lib/catalog/client.ts`, so shoppers never wait on a store. Furniture search in the app isn't connected to it yet.
 
-```bash
-npm run catalog           # start it, at http://127.0.0.1:4100
-npm run catalog:scrape    # read the stores once and stop
-```
-
-How it works, the API and how to add a store are in [`services/catalog/README.md`](services/catalog/README.md).
+It has its own dependencies, database and containers. How to run it, the API and how to add a store are in [`services/catalog/README.md`](services/catalog/README.md).
 
 ## Check it
 

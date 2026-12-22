@@ -1,0 +1,132 @@
+{
+ "products": [
+  {
+   "id": 4721920049236,
+   "title": "The Thompson Canopy Bed - Performance Bouclé Polar",
+   "handle": "the-thompson-canopy-bed-performance-boucle-polar",
+   "body_html": "<p>The Thompson Canopy Bed is an expression of graceful simplicity. It has an ash frame with rounded corners and neat upholstery along the headboard, foot rail, and sides, creating a balance of rigidity and softness. Handcrafted in North Carolina.</p>",
+   "vendor": "Maiden Home",
+   "product_type": "Bed",
+   "variants": [
+    {
+     "id": 32670642241620,
+     "title": "Queen / Driftwood Ash",
+     "sku": "M2247Q4800000024012116",
+     "price": "6325.00",
+     "compare_at_price": null,
+     "available": true
+    },
+    {
+     "id": 32670642274388,
+     "title": "King / Driftwood Ash",
+     "sku": "M2247K4800000024012116",
+     "price": "6625.00",
+     "compare_at_price": null,
+     "available": true
+    },
+    {
+     "id": 32670642307156,
+     "title": "Cal King / Driftwood Ash",
+     "sku": "M2247C4800000024012116",
+     "price": "6625.00",
+     "compare_at_price": null,
+     "available": true
+    }
+   ],
+   "images": [
+    {
+     "src": "https://cdn.shopify.com/s/files/1/1176/2130/files/thompson-canopy-bed_performance-boucl-polar_driftwood2.0_963dcb8f-f89d-43e0-b60f-4f1123dec32e.jpg?v=1730843943",
+     "position": 1
+    },
+    {
+     "src": "https://cdn.shopify.com/s/files/1/1176/2130/files/thompson-canopy-bed_performance-boucl-polar_handwaxed-ash2.0_660a6914-f1f1-4c14-854b-5d1066ba7e65.jpg?v=1730843943",
+     "position": 2
+    }
+   ]
+  },
+  {
+   "id": 6648674517177,
+   "title": "The Carmine Sofa - Nubuck Leather Tide",
+   "handle": "the-carmine-sofa-nubuck-leather-tide",
+   "body_html": "<p>Neatly tailored and detailed with fan-pleated arms, the Carmine Sofa casts an air of elegance upon your space. It sits on tapered wood legs that round out the design’s polished appeal. Handcrafted in North Carolina.</p>",
+   "vendor": "Maiden Home",
+   "product_type": "Sofa",
+   "variants": [
+    {
+     "id": 39723635146937,
+     "title": "60\" Width / Driftwood Maple",
+     "sku": "M103360000000032042110",
+     "price": "6425.00",
+     "compare_at_price": null,
+     "available": true
+    },
+    {
+     "id": 39723635179705,
+     "title": "65\" Width / Driftwood Maple",
+     "sku": "M103365000000032042110",
+     "price": "6625.00",
+     "compare_at_price": null,
+     "available": true
+    },
+    {
+     "id": 39723635212473,
+     "title": "75\" Width / Driftwood Maple",
+     "sku": "M103375000000032042110",
+     "price": "6950.00",
+     "compare_at_price": null,
+     "available": true
+    },
+    {
+     "id": 39723635245241,
+     "title": "80\" Width / Driftwood Maple",
+     "sku": "M103380000000032042110",
+     "price": "7350.00",
+     "compare_at_price": null,
+     "available": true
+    },
+    {
+     "id": 39723635278009,
+     "title": "85\" Width / Driftwood Maple",
+     "sku": "M103385000000032042110",
+     "price": "7750.00",
+     "compare_at_price": null,
+     "available": true
+    },
+    {
+     "id": 39723635310777,
+     "title": "90\" Width / Driftwood Maple",
+     "sku": "M103390000000032042110",
+     "price": "8125.00",
+     "compare_at_price": null,
+     "available": true
+    },
+    {
+     "id": 39723635343545,
+     "title": "95\" Width / Driftwood Maple",
+     "sku": "M103395000000032042110",
+     "price": "8525.00",
+     "compare_at_price": null,
+     "available": true
+    },
+    {
+     "id": 39723635376313,
+     "title": "100\" Width / Driftwood Maple",
+     "sku": "M103310000000032042110",
+     "price": "8825.00",
+     "compare_at_price": null,
+     "available": true
+    }
+   ],
+   "images": [
+    {
+     "src": "https://cdn.shopify.com/s/files/1/1176/2130/files/carmine-sofa_nubuck-leather-tide_driftwood2.0.jpg?v=1730753798",
+     "position": 1
+    },
+    {
+     "src": "https://cdn.shopify.com/s/files/1/1176/2130/files/carmine-sofa_nubuck-leather-tide_pecan2.0.jpg?v=1730753798",
+     "position": 2
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,120 @@
+{
+ "products": [
+  {
+   "id": 10497596162210,
+   "title": "Two-Piece Form Sectional_LTP",
+   "handle": "two-piece-form-sectional_ltp",
+   "body_html": "<p>The Form Sectional combines Floyd’s durable materials with a design that’s infinitely modular. Clean lines meet deep, comfy seats and high-performance fabric ready for everyday. Add on a seat or a table, and reconfigure when you need to change it up — for where you live now, and where you live next.</p>\n<p> </p>\n<p><meta charset=\"utf-8\"><span><img alt=\"\" src=\"https://cdn.shopify.com/s/files/1/0462/1706/8706/files/F25-ICONS-MTO-01.svg?v=1740180439\"> This item is Made to Order.</span></p>",
+   "vendor": "LTP",
+   "product_type": "Sectionals",
+   "variants": [
+    {
+     "id": 51325505863842,
+     "title": "Lunar",
+     "sku": null,
+     "price": "0.00",
+     "compare_at_price": null,
+     "available": true
+    }
+   ],
+   "images": [
+    {
+     "src": "https://cdn.shopify.com/s/files/1/0462/1706/8706/files/Form_Indigo_2S1.png?v=1797871634",
+     "position": 1
+    },
+    {
+     "src": "https://cdn.shopify.com/s/files/1/0462/1706/8706/files/Form_Acorn_2S1.png?v=1797871635",
+     "position": 2
+    }
+   ]
+  },
+  {
+   "id": 8732662497442,
+   "title": "The Lift Off Coffee Table",
+   "handle": "the-lift-off-coffee-table",
+   "body_html": "<p><span data-sheets-value='{\"1\":2,\"2\":\"Sleek plywood and a smooth chamfered edge perfectly complement the simple, geometric design of The Modular Table. \"}' data-sheets-userformat='{\"2\":7107,\"3\":{\"1\":0},\"4\":{\"1\":2,\"2\":16777215},\"9\":0,\"10\":1,\"11\":4,\"12\":0,\"14\":{\"1\":2,\"2\":0},\"15\":\"Arial\"}'><meta charset=\"utf-8\"> <strong> </strong>Introducing the Floyd Lift Off Coffee Table. An expandable and adaptable table using the same design system as our Bed Frame and Lift Kit. Crafted with all-natural wood veneer and durable, beautifully finished steel supports. Buy and create a bed later, or vice versa. </span></p>",
+   "vendor": "RIZE",
+   "product_type": "Tables",
+   "variants": [
+    {
+     "id": 45722481655970,
+     "title": "One Panel - 18\" w x 67\" l x 15\" h / Birch / Black",
+     "sku": "FBL-CT1P-BIBK",
+     "price": "700.00",
+     "compare_at_price": null,
+     "available": true
+    },
+    {
+     "id": 45770007281826,
+     "title": "Two Panel - 35\" w x 67\" l x 15\" h / Birch / Black",
+     "sku": "FBL-CT2P-BIBK",
+     "price": "1200.00",
+     "compare_at_price": null,
+     "available": true
+    },
+    {
+     "id": 45770007675042,
+     "title": "Three Panel - 53\" w x 67\" l x 15\" h / Birch / Black",
+     "sku": "FBL-CT3P-BIBK",
+     "price": "1600.00",
+     "compare_at_price": null,
+     "available": true
+    }
+   ],
+   "images": [
+    {
+     "src": "https://cdn.shopify.com/s/files/1/0462/1706/8706/files/Birch_Black_LiftOffCoffeeTable_Single.png?v=1755780322",
+     "position": 1
+    },
+    {
+     "src": "https://cdn.shopify.com/s/files/1/0462/1706/8706/files/Birch_Almond_LiftOffCoffeeTable_Single.png?v=1755780347",
+     "position": 2
+    }
+   ]
+  },
+  {
+   "id": 5910212706466,
+   "title": "The Floyd Bed - Original",
+   "handle": "the-bed-frame",
+   "body_html": "<div class=\"shogun-root\" data-shogun-id=\"67b62f847f6b99d6ce66e4c7\" data-shogun-site-id=\"8ee1c36e-56cd-4bc2-af46-3646ca967ed6\" data-shogun-page-id=\"67b62f847f6b99d6ce66e4c7\" data-shogun-page-version-id=\"67b62f847f6b99d6ce66e4c8\" data-shogun-platform-type=\"shopify\" data-shogun-variant-id=\"67b62f847f6b99d6ce66e4c9\" data-shogun-page-type=\"product\" data-shogun-power-up-type=\"\" data-shogun-power-up-id=\"\" data-region=\"main\"> <div id=\"s-313a0055-6379-414c-a337-b998311212e6\" class=\"shg-c \"> <meta charset=\"utf-8\">\n<style type=\"text/css\" data-mce-fragment=\"1\"><!--\ntd {border: 1px solid #cccccc;}br {mso-data-placement:same-cell;}\n--></style>\n<span data-sheets-value='{\"1\":2,\"2\":\"A modular bed frame system designed to evolve in both size &amp; function. Featuring all-natural wood veneer and beautifully finished steel supports designed to last a lifetime.\"}' data-sheets-userformat='{\"2\":897,\"3\":{\"1\":0},\"10\":0,\"11\":4,\"12\":0}' data-mce-fragment=\"1\">A modular bed frame system designed to evolve in both size &amp; function. Featuring all-natural wood veneer and beautifully finished steel supports designed to last a lifetime.</span> </div> </div>",
+   "vendor": "RIZE",
+   "product_type": "Beds",
+   "variants": [
+    {
+     "id": 45472077578402,
+     "title": "Full/Queen + Headboard / Birch / Black",
+     "sku": "FB-CBQAH-CBO",
+     "price": "1750.00",
+     "compare_at_price": null,
+     "available": true
+    },
+    {
+     "id": 45472077775010,
+     "title": "King + Headboard / Birch / Black",
+     "sku": "FB-CBKAH-BI-CBO",
+     "price": "2000.00",
+     "compare_at_price": null,
+     "available": true
+    },
+    {
+     "id": 36971988123810,
+     "title": "Twin / Birch / Black",
+     "sku": "FB-CBT0",
+     "price": "1070.00",
+     "compare_at_price": null,
+     "available": true
+    }
+   ],
+   "images": [
+    {
+     "src": "https://cdn.shopify.com/s/files/1/0462/1706/8706/files/Queen_HB_Birch_White_OG.png?v=1748024389",
+     "position": 1
+    },
+    {
+     "src": "https://cdn.shopify.com/s/files/1/0462/1706/8706/files/Queen_HB_Walnut_Black_OG.png?v=1748024389",
+     "position": 2
+    }
+   ]
+  }
+ ]
+}

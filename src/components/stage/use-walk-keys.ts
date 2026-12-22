@@ -13,6 +13,8 @@ const KEY_ACTIONS = new Map<string, WalkAction>([
   ["KeyD", "right"],
   ["ArrowLeft", "turn-left"],
   ["ArrowRight", "turn-right"],
+  ["ShiftLeft", "run"],
+  ["ShiftRight", "run"],
 ]);
 
 export function useWalkKeys(held: HeldActions, entry: EntryRef, onLeave: () => void): void {
@@ -23,15 +25,17 @@ export function useWalkKeys(held: HeldActions, entry: EntryRef, onLeave: () => v
 
     const press = (event: KeyboardEvent): void => {
       if (event.key === "Escape") {
-        onLeave();
+        freeMouseOr(onLeave);
         return;
       }
       const action = KEY_ACTIONS.get(event.code);
       if (!action || isUsingFormControl(event) || hasModifier(event)) {
         return;
       }
-      event.preventDefault();
-      entry.current.skip = true;
+      if (action !== "run") {
+        event.preventDefault();
+        entry.current.skip = true;
+      }
       actions.add(action);
       invalidate();
     };
@@ -39,6 +43,7 @@ export function useWalkKeys(held: HeldActions, entry: EntryRef, onLeave: () => v
       const action = KEY_ACTIONS.get(event.code);
       if (action) {
         actions.delete(action);
+        invalidate();
       }
     };
 
@@ -50,6 +55,14 @@ export function useWalkKeys(held: HeldActions, entry: EntryRef, onLeave: () => v
       listeners.abort();
     };
   }, [held, entry, onLeave]);
+}
+
+function freeMouseOr(leave: () => void): void {
+  if (document.pointerLockElement) {
+    document.exitPointerLock();
+  } else {
+    leave();
+  }
 }
 
 function isUsingFormControl({ target }: KeyboardEvent): boolean {

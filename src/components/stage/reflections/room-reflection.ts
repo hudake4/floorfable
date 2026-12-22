@@ -12,6 +12,7 @@ import {
 } from "three";
 import type { Camera, Scene, WebGLRenderer } from "three";
 
+import { ratioWhileMoving } from "../../../lib/pixel-budget.ts";
 import { createPictureStep, halfSize } from "../effects/picture-step.ts";
 import { aimMirror } from "./aim-mirror.ts";
 import type { RoomInFloor } from "./room-in-floor.ts";
@@ -77,9 +78,10 @@ export class RoomReflection {
   }
 
   private fitTo(renderer: WebGLRenderer): void {
-    const { x: width, y: height } = renderer.getDrawingBufferSize(this.size);
-    this.sharp.setSize(halfSize(width), halfSize(height));
-    this.soft.setSize(halfSize(width), halfSize(height));
+    const { width, height } = renderer.getSize(this.size);
+    const ratio = ratioWhileMoving({ width, height }, renderer.getPixelRatio());
+    this.sharp.setSize(halfSize(width * ratio), halfSize(height * ratio));
+    this.soft.setSize(halfSize(width * ratio), halfSize(height * ratio));
   }
 
   private takePicture(renderer: WebGLRenderer, scene: Scene): void {

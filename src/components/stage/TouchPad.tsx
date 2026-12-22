@@ -30,6 +30,7 @@ export function TouchPad({ held, entry }: { held: HeldActions; entry: EntryRef }
           }}
           onLostPointerCapture={() => {
             held.current.delete(action);
+            invalidate();
           }}
           onContextMenu={(event) => event.preventDefault()}
         >

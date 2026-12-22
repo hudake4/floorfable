@@ -4,10 +4,11 @@ import type { ReactNode } from "react";
 
 import { FRAMES_TO_JUDGE, isTooSlow } from "../../../lib/quality.ts";
 import { lowerQuality, mayLowerQuality } from "../../quality/use-quality.ts";
+import type { MotionRef } from "../motion.ts";
 
 const NOT_WAITING = 0;
 
-export function FrameWatch(): ReactNode {
+export function FrameWatch({ motion }: { motion: MotionRef }): ReactNode {
   const times = useRef<number[]>([]);
   const last = useRef(0);
   const waiting = useRef(NOT_WAITING);
@@ -24,7 +25,7 @@ export function FrameWatch(): ReactNode {
   }
 
   useFrame(() => {
-    if (!mayLowerQuality()) {
+    if (motion.current.isMoving || !mayLowerQuality()) {
       return;
     }
     const now = performance.now();

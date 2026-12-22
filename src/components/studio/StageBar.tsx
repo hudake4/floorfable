@@ -32,10 +32,12 @@ export function StageBar({ mode, units, furnished, onChange, onFurnish }: StageB
             `Drag to turn, scroll to zoom. Each square is ${units === "ft" ? "3 ft" : "1 m"}.`
           ) : (
             <>
-              Drag to look around. <span className="with-keys">Move with W A S D or the arrow keys. </span>
-              <span className="with-touch">Walk with the arrows. </span>
+              <span className="with-keys">
+                Click to look with the mouse, or drag. Move with W A S D or the arrow keys, and hold Shift to run.{" "}
+              </span>
+              <span className="with-touch">Drag to look around. Walk with the arrows. </span>
               <span className="skip">Either skips the flight in. </span>
-              <span className="with-keys">Esc to leave.</span>
+              <span className="with-keys">Esc frees the mouse, then leaves.</span>
             </>
           )}
         </p>

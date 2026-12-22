@@ -10,6 +10,7 @@ import { Furniture } from "./Furniture.tsx";
 import { Ground } from "./Ground.tsx";
 import { HomeModel } from "./HomeModel.tsx";
 import { Lighting } from "./Lighting.tsx";
+import { MotionWatch } from "./MotionWatch.tsx";
 import { Overview } from "./Overview.tsx";
 import { RedrawAfterLoss } from "./RedrawAfterLoss.tsx";
 import { notRisen } from "./rise.ts";
@@ -36,19 +37,26 @@ type SceneProps = {
 export function Scene(props: SceneProps): ReactNode {
   const { plan, size, walking, units, sun, furniture, held, entry, labels, seenFrom, onLeaveWalk } = props;
   const rise = useRef(notRisen());
+  const motion = useRef({ isMoving: false });
   return (
     <>
       <RiseClock plan={plan} rise={rise} walking={walking} />
       <Lighting sun={sun} plan={plan} size={size} walking={walking} entry={entry} rise={rise} />
       <Ground plan={plan} size={size} units={units} arrowFacing={sun && !walking ? sun.facing : null} />
-      <HomeModel plan={plan} walking={walking} entry={entry} rise={rise} />
+      <HomeModel plan={plan} walking={walking} entry={entry} rise={rise} motion={motion} />
       {furniture.models && <Furniture pieces={furniture.pieces} models={furniture.models} rise={rise} />}
       {walking ? (
         <Walker plan={plan} furniture={furniture} held={held} entry={entry} onLeave={onLeaveWalk} />
       ) : (
         <Overview plan={plan} size={size} labels={labels} rise={rise} seenFrom={seenFrom} />
       )}
-      <Effects walking={walking} reach={Math.hypot(plan.width, plan.depth) / 2 + size * 0.15} />
+      <MotionWatch motion={motion} rise={rise} />
+      <Effects
+        motion={motion}
+        rise={rise}
+        walking={walking}
+        reach={Math.hypot(plan.width, plan.depth) / 2 + size * 0.15}
+      />
       <RedrawAfterLoss />
     </>
   );

@@ -2,13 +2,12 @@ import { invalidate } from "@react-three/fiber";
 import { useEffect } from "react";
 import type { RefObject } from "react";
 
-import { clamp } from "../../lib/plan/geometry.ts";
 import type { EntryRef } from "./entry.ts";
-
-export type Look = { heading: number; pitch: number };
+import { turnLook } from "./look.ts";
+import type { Look } from "./look.ts";
+import { isHeldBy } from "./use-mouse-look.ts";
 
 const RADIANS_PER_PIXEL = 0.004;
-const STEEPEST_PITCH = 1.2;
 
 export function useDragToLook(canvas: HTMLCanvasElement, look: RefObject<Look>, entry: EntryRef): void {
   useEffect(() => {
@@ -16,17 +15,18 @@ export function useDragToLook(canvas: HTMLCanvasElement, look: RefObject<Look>, 
     const { signal } = listeners;
 
     const grab = ({ pointerId }: PointerEvent): void => {
-      canvas.setPointerCapture(pointerId);
+      if (!isHeldBy(canvas)) {
+        canvas.setPointerCapture(pointerId);
+      }
       entry.current.skip = true;
       invalidate();
     };
     const drag = ({ pointerId, movementX, movementY }: PointerEvent): void => {
-      if (!canvas.hasPointerCapture(pointerId)) {
+      if (isHeldBy(canvas) || !canvas.hasPointerCapture(pointerId)) {
         return;
       }
       entry.current.skip = true;
-      look.current.heading += movementX * RADIANS_PER_PIXEL;
-      look.current.pitch = clamp(look.current.pitch + movementY * RADIANS_PER_PIXEL, -STEEPEST_PITCH, STEEPEST_PITCH);
+      turnLook(look, movementX * RADIANS_PER_PIXEL, movementY * RADIANS_PER_PIXEL);
       invalidate();
     };
 

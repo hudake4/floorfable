@@ -7,11 +7,17 @@ export type RoomInFloor = {
   roomPicture: Uniform<Texture | null>;
   toRoomPicture: Uniform<Matrix4>;
   indoors: Uniform<number>;
+  isSeen: Uniform<boolean>;
 };
 export type SwitchReflection = (isOn: boolean) => void;
 
 export function createRoomInFloor(): RoomInFloor {
-  return { roomPicture: new Uniform(null), toRoomPicture: new Uniform(new Matrix4()), indoors: new Uniform(0) };
+  return {
+    roomPicture: new Uniform(null),
+    toRoomPicture: new Uniform(new Matrix4()),
+    indoors: new Uniform(0),
+    isSeen: new Uniform(true),
+  };
 }
 
 export function letReflect(material: MeshStandardMaterial, strongest: number, room: RoomInFloor): SwitchReflection {

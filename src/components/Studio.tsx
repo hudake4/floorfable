@@ -236,9 +236,13 @@ export function Studio({ user }: { user: User | null }) {
             </button>
           </div>
           <p className="hint">
-            {mode === "model"
-              ? `Drag to turn, scroll to zoom. Each square is ${units === "ft" ? "3 ft" : "1 m"}.`
-              : "Drag to look around. Move with W A S D or the arrow keys. Esc to leave."}
+            {mode === "model" ? (
+              `Drag to turn, scroll to zoom. Each square is ${units === "ft" ? "3 ft" : "1 m"}.`
+            ) : (
+              <>
+                Drag to look around. Move with W A S D or the arrow keys. <span className="skip">Either skips the flight in. </span>Esc to leave.
+              </>
+            )}
           </p>
         </div>
       </section>

@@ -4,19 +4,28 @@ import { OrbitControls } from "@react-three/drei";
 import { Canvas, invalidate, useFrame, useThree } from "@react-three/fiber";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import * as THREE from "three";
-import { wallPieces, WALL_HEIGHT, type Plan, type Room, type Spot, type Wall } from "../lib/plan/build.ts";
-import type { RoomKind } from "../lib/plan/schema.ts";
+import { GLASS } from "../lib/effects.ts";
+import { beforeFilm } from "../lib/film.ts";
+import { GLASS_THICKNESS, wallPieces, WALL_HEIGHT, type Plan, type Room, type Spot, type Wall } from "../lib/plan/build.ts";
+import { lowestRise } from "../lib/plan/rise.ts";
 import { findRoof } from "../lib/plan/roof.ts";
 import { formatArea, type Units } from "../lib/plan/units.ts";
-import { placePiece, solidWalls } from "../lib/plan/wall-geometry.ts";
-import { findBarriers, findStart, forward, step } from "../lib/plan/walk.ts";
+import { placePiece } from "../lib/plan/wall-geometry.ts";
+import { planArrival } from "../lib/plan/entrance.ts";
+import { EYE_HEIGHT, findBarriers, forward, step } from "../lib/plan/walk.ts";
 import { daylight, sunAt, sunDirection, type SunSettings } from "../lib/sun.ts";
+import { Ceilings } from "./Ceilings.tsx";
+import { Effects } from "./Effects.tsx";
+import { Ambient, RoomLight } from "./RoomLight.tsx";
+import { notRisen, RiseClock, useRisingShadows, useRisingWalls, type Rise } from "./useRise.ts";
+import { useSurfaces } from "./useSurfaces.ts";
+import { onTheGround, useFlight, type Entry } from "./useFlight.ts";
 
 const MAT = "#1e5a4e";
+/** Lighter than MAT, because the lighting deepens dark colours. In even light it comes out as MAT. */
+const MAT_CLOTH = "#2b5f53";
 const MAT_LINE = "#4b8a7a";
 const SKY = "#cfe2e8";
-const FOAM = "#f4f6f1";
-const EYE_HEIGHT = 1.6;
 const WALK_SPEED = 2.2;
 const TURN_SPEED = 1.8;
 const SHADOW_PIXELS = 4096;
@@ -28,16 +37,23 @@ export function Stage({ plan, mode, units, sun, onLeaveWalk }: Props) {
   const walking = mode === "walk";
   const held = useRef(new Set<string>());
   const labels = useRef<HTMLDivElement>(null);
+  const entry = useRef(onTheGround());
+  const rise = useRef(notRisen());
 
   return (
     <>
-      <Canvas shadows="percentage" dpr={[1, 2]} frameloop="demand" camera={{ fov: 40, near: 0.05, far: size * 12 }}>
-        {sun ? <Sunlight sun={sun} plan={plan} size={size} walking={walking} /> : <EvenLight walking={walking} />}
+      {/* Flat and without antialiasing, because Effects does both. */}
+      <Canvas flat gl={{ antialias: false }} shadows="percentage" dpr={[1, 2]} frameloop="demand" camera={{ fov: 40, near: 0.05, far: size * 12 }}>
+        <RiseClock plan={plan} rise={rise} walking={walking} />
+        <RoomLight>
+          {sun ? <Sunlight sun={sun} plan={plan} size={size} walking={walking} rise={rise} /> : <EvenLight walking={walking} entry={entry} />}
+        </RoomLight>
         <Mat size={size} cell={units === "ft" ? 0.9144 : 1} />
         {sun && !walking && <NorthArrow plan={plan} facing={sun.facing} />}
-        <Home plan={plan} walking={walking} />
-        {walking ? <Walker plan={plan} held={held.current} onLeave={onLeaveWalk} /> : <Overview plan={plan} size={size} />}
-        {!walking && <LabelTracker rooms={plan.rooms} labels={labels} />}
+        <Home plan={plan} walking={walking} entry={entry} rise={rise} />
+        {walking ? <Walker plan={plan} held={held.current} entry={entry} onLeave={onLeaveWalk} /> : <Overview plan={plan} size={size} />}
+        {!walking && <LabelTracker rooms={plan.rooms} labels={labels} rise={rise} />}
+        <Effects walking={walking} reach={Math.hypot(plan.width, plan.depth) / 2 + size * 0.15} />
         <RedrawAfterLoss />
       </Canvas>
       {!walking && (
@@ -50,7 +66,7 @@ export function Stage({ plan, mode, units, sun, onLeaveWalk }: Props) {
           ))}
         </div>
       )}
-      {walking && <TouchPad held={held.current} />}
+      {walking && <TouchPad held={held.current} entry={entry} />}
     </>
   );
 }
@@ -66,42 +82,43 @@ function RedrawAfterLoss() {
   return null;
 }
 
-/** The same light at any hour, with no shadows. Walls facing different ways get slightly different shades, so corners stay clear. */
-function EvenLight({ walking }: { walking: boolean }) {
-  return (
-    <>
-      <color attach="background" args={[walking ? SKY : MAT]} />
-      <hemisphereLight args={["#ffffff", walking ? "#f1ede4" : "#b9c4ba", walking ? 2.3 : 2]} />
-      <CornerLight color="#ffffff" intensity={0.8} />
-    </>
-  );
-}
+const [ABOVE, INSIDE] = [beforeFilm(MAT), beforeFilm(SKY)];
+const OVERVIEW_LIGHT = { color: "#ffffff", bounce: "#b9c4ba", intensity: 2 };
+const WALKING_LIGHT = { color: "#ffffff", bounce: "#f1ede4", intensity: 2.3 };
 
-/** Shades walls by the way they face, so the corners between white walls can be seen. Casts no shadows. */
-function CornerLight({ color, intensity }: { color: string; intensity: number }) {
+/** The same light at any hour, with no shadows. Walls facing different ways get slightly different shades, so corners stay clear. */
+function EvenLight({ walking, entry }: { walking: boolean; entry: RefObject<Entry> }) {
+  const view = useRef<THREE.Color>(null);
+  // Changes gradually on the way in, so nothing jumps when you set off.
+  const progress = () => (walking ? entry.current.progress : 0);
+  useFrame(() => {
+    view.current!.lerpColors(ABOVE, INSIDE, progress());
+  });
   return (
     <>
-      <directionalLight position={[1, 1.6, 0.4]} color={color} intensity={intensity} />
-      <directionalLight position={[-0.3, 0.6, -1]} color={color} intensity={intensity / 2} />
+      <color ref={view} attach="background" args={[ABOVE]} />
+      <Ambient light={WALKING_LIGHT} from={OVERVIEW_LIGHT} progress={progress} corners={0.8} />
     </>
   );
 }
 
 /** Sun and sky for one moment. The roof casts a shadow even when it isn't drawn, so the sun only gets in through openings. */
-function Sunlight({ sun, plan, size, walking }: { sun: SunSettings; plan: Plan; size: number; walking: boolean }) {
+function Sunlight({ sun, plan, size, walking, rise }: { sun: SunSettings; plan: Plan; size: number; walking: boolean; rise: RefObject<Rise> }) {
   const position = sunAt(sun);
   const [x, y, z] = sunDirection(position, sun.facing);
   const light = daylight(position.altitude);
+  const view = useMemo(() => beforeFilm(light.view), [light.view]);
   // Shadows fall along the light, so a box around the home holds them all. It only needs to be long enough for a low sun.
   const reach = Math.hypot(plan.width, plan.depth) / 2 + 2;
   const away = reach * 2;
   const far = away + size * 12;
   const texel = (reach * 2) / SHADOW_PIXELS;
   const lamp = useRef<THREE.DirectionalLight>(null);
+  const roof = useRisingShadows(lamp, rise);
   const gl = useThree((state) => state.gl);
 
   // Shadows depend on the sun and the home, not on where you look from, so they're only
-  // drawn again when this renders. Drawing them for every frame of a walk doubled its cost.
+  // drawn again when this renders, or while the walls rise. Drawing them for every frame of a walk doubled its cost.
   useLayoutEffect(() => {
     lamp.current!.shadow.needsUpdate = true;
   });
@@ -116,10 +133,9 @@ function Sunlight({ sun, plan, size, walking }: { sun: SunSettings; plan: Plan; 
 
   return (
     <>
-      <color attach="background" args={[light.view]} />
-      <fog attach="fog" args={[light.view, size * 6, size * 11]} />
-      <hemisphereLight args={[light.sky.color, light.sky.bounce, light.sky.intensity]} />
-      <CornerLight color={light.sky.color} intensity={light.sky.intensity * 0.3} />
+      <color attach="background" args={[view]} />
+      <fog attach="fog" args={[view, size * 6, size * 11]} />
+      <Ambient light={light.sky} corners={light.sky.intensity * 0.3} />
       <directionalLight
         ref={lamp}
         castShadow
@@ -137,7 +153,9 @@ function Sunlight({ sun, plan, size, walking }: { sun: SunSettings; plan: Plan; 
         shadow-camera-near={0.1}
         shadow-camera-far={far}
       />
-      <Roof plan={plan} />
+      <group ref={roof}>
+        <Roof plan={plan} />
+      </group>
     </>
   );
 }
@@ -186,14 +204,18 @@ function NorthArrow({ plan, facing }: { plan: Plan; facing: number }) {
   );
 }
 
+type HomeProps = { plan: Plan; walking: boolean; entry: RefObject<Entry>; rise: RefObject<Rise> };
+
 /** Kept apart so that moving the sun doesn't rebuild every wall. */
-const Home = memo(function Home({ plan, walking }: { plan: Plan; walking: boolean }) {
+const Home = memo(function Home({ plan, walking, entry, rise }: HomeProps) {
+  const surfaces = useSurfaces(plan.rooms);
   return (
     <>
       {plan.rooms.map((room, i) => (
-        <Floor key={i} room={room} ceiling={walking && room.kind !== "outdoor"} />
+        <Floor key={i} room={room} material={surfaces.floor(room.kind)} />
       ))}
-      <Walls walls={plan.walls} />
+      {walking && <Ceilings rooms={plan.rooms} material={surfaces.ceiling} entry={entry} />}
+      <Walls walls={plan.walls} material={surfaces.walls} rise={rise} />
     </>
   );
 });
@@ -205,40 +227,39 @@ function Mat({ size, cell }: { size: number; cell: number }) {
     <group position-y={-0.03}>
       <mesh rotation-x={-Math.PI / 2} receiveShadow>
         <planeGeometry args={[size * 40, size * 40]} />
-        <meshStandardMaterial color={MAT} roughness={1} />
+        <meshStandardMaterial color={MAT_CLOTH} roughness={1} />
       </mesh>
-      <gridHelper key={cells} args={[cells * cell, cells, MAT_LINE, MAT_LINE]} position-y={0.005} />
+      {/* Faint, so distant lines don't shimmer. Without depth, so they don't catch corner shadows. First of the see-through things, so glass covers them. */}
+      <gridHelper
+        key={cells}
+        args={[cells * cell, cells, MAT_LINE, MAT_LINE]}
+        position-y={0.005}
+        renderOrder={-1}
+        material-transparent
+        material-opacity={0.5}
+        material-depthWrite={false}
+      />
     </group>
   );
 }
 
-function Floor({ room, ceiling }: { room: Room; ceiling: boolean }) {
+/** The shape's texture positions are its corners in metres, so a board is the same width in every room and runs on through doorways. */
+function Floor({ room, material }: { room: Room; material: THREE.Material }) {
   const shape = useMemo(() => new THREE.Shape(room.corners.map((c) => new THREE.Vector2(c.x, c.z))), [room]);
-  const texture = useMemo(() => floorTexture(room.kind), [room.kind]);
-  useEffect(() => () => texture.dispose(), [texture]);
-
   return (
-    <>
-      <mesh rotation-x={Math.PI / 2} receiveShadow>
-        <shapeGeometry args={[shape]} />
-        <meshStandardMaterial map={texture} side={THREE.DoubleSide} roughness={0.9} />
-      </mesh>
-      {ceiling && (
-        <mesh rotation-x={Math.PI / 2} position-y={WALL_HEIGHT}>
-          <shapeGeometry args={[shape]} />
-          <meshStandardMaterial color={FOAM} side={THREE.DoubleSide} />
-        </mesh>
-      )}
-    </>
+    <mesh rotation-x={Math.PI / 2} material={material} receiveShadow>
+      <shapeGeometry args={[shape]} />
+    </mesh>
   );
 }
 
-/** Keeps each room's label over the middle of its floor as the camera moves. */
-function LabelTracker({ rooms, labels }: { rooms: Room[]; labels: RefObject<HTMLDivElement | null> }) {
+/** Keeps each room's label over the middle of its floor as the camera moves, and lets them fade in once the walls are up. */
+function LabelTracker({ rooms, labels, rise }: { rooms: Room[]; labels: RefObject<HTMLDivElement | null>; rise: RefObject<Rise> }) {
   const spots = useMemo(() => rooms.map((r) => labelSpot(r.corners)), [rooms]);
   const point = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ camera, size }) => {
     camera.updateMatrixWorld();
+    labels.current?.classList.toggle("rising", lowestRise(rise.current.seconds) < 1);
     spots.forEach((spot, i) => {
       const label = labels.current?.children[i] as HTMLElement | undefined;
       if (!label) return;
@@ -251,28 +272,29 @@ function LabelTracker({ rooms, labels }: { rooms: Room[]; labels: RefObject<HTML
   return null;
 }
 
-function Walls({ walls }: { walls: Wall[] }) {
-  const solid = useMemo(() => solidWalls(walls), [walls]);
-  useEffect(() => () => solid.dispose(), [solid]);
+function Walls({ walls, material, rise }: { walls: Wall[]; material: THREE.Material; rise: RefObject<Rise> }) {
+  const { solid, shadow, panes } = useRisingWalls(walls, rise);
   return (
     <>
-      <mesh geometry={solid} castShadow receiveShadow>
-        <meshStandardMaterial vertexColors roughness={0.95} shadowSide={THREE.DoubleSide} />
-      </mesh>
+      <mesh geometry={solid} material={material} customDepthMaterial={shadow} castShadow receiveShadow />
       {/* Panes stay separate, so the ones further away are drawn first and show through the nearer ones. */}
-      {walls.flatMap((wall, w) =>
-        wallPieces(wall)
-          .filter((p) => p.material === "glass")
-          .map((p, i) => {
-            const { position, angle } = placePiece(wall, p);
-            return (
-              <mesh key={`${w}-${i}`} position={position} rotation-y={angle}>
-                <boxGeometry args={[p.to - p.from, p.top - p.bottom, 0.02]} />
-                <meshStandardMaterial color="#a9d3e0" transparent opacity={0.35} roughness={0.1} />
-              </mesh>
-            );
-          }),
-      )}
+      <group ref={panes}>
+        {walls.map((wall, w) => (
+          <group key={w}>
+            {wallPieces(wall)
+              .filter((p) => p.material === "glass")
+              .map((p, i) => {
+                const { position, angle } = placePiece(wall, p);
+                return (
+                  <mesh key={i} position={position} rotation-y={angle}>
+                    <boxGeometry args={[p.to - p.from, p.top - p.bottom, GLASS_THICKNESS]} />
+                    <meshStandardMaterial {...GLASS} color="#a9d3e0" opacity={0.25} roughness={0.1} />
+                  </mesh>
+                );
+              })}
+          </group>
+        ))}
+      </group>
     </>
   );
 }
@@ -308,26 +330,18 @@ const KEY_ACTIONS: Record<string, string> = {
   ArrowRight: "turn-right",
 };
 
+/** Moves the camera before anything that depends on where it is. */
+const FIRST = -1;
+
 /** Frames are only drawn while something moves. Anything that starts a movement has to ask for the first one. */
-function Walker({ plan, held, onLeave }: { plan: Plan; held: Set<string>; onLeave: () => void }) {
+function Walker({ plan, held, entry, onLeave }: { plan: Plan; held: Set<string>; entry: RefObject<Entry>; onLeave: () => void }) {
   const { camera, gl } = useThree();
   const barriers = useMemo(() => findBarriers(plan), [plan]);
-  const start = useMemo(() => findStart(plan, barriers), [plan, barriers]);
+  const start = useMemo(() => planArrival(plan, barriers), [plan, barriers]);
+  const fly = useFlight(plan, start, entry);
   const at = useRef<Spot>(start.at);
   const look = useRef({ heading: start.heading, pitch: 0 });
   const moving = useRef(false);
-
-  useEffect(() => {
-    const lens = camera as THREE.PerspectiveCamera;
-    const overviewFov = lens.fov;
-    lens.fov = 70;
-    lens.updateProjectionMatrix();
-    invalidate();
-    return () => {
-      lens.fov = overviewFov;
-      lens.updateProjectionMatrix();
-    };
-  }, [camera]);
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -337,6 +351,7 @@ function Walker({ plan, held, onLeave }: { plan: Plan; held: Set<string>; onLeav
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
       if (!action || e.metaKey || e.ctrlKey || e.altKey) return;
       e.preventDefault();
+      entry.current.skip = true;
       held.add(action);
       invalidate();
     };
@@ -354,17 +369,22 @@ function Walker({ plan, held, onLeave }: { plan: Plan; held: Set<string>; onLeav
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", stop);
     };
-  }, [held, onLeave]);
+  }, [held, entry, onLeave]);
 
   useEffect(() => {
     const canvas = gl.domElement;
     const drag = (e: PointerEvent) => {
       if (!canvas.hasPointerCapture(e.pointerId)) return;
+      entry.current.skip = true;
       look.current.heading += e.movementX * 0.004;
       look.current.pitch = THREE.MathUtils.clamp(look.current.pitch + e.movementY * 0.004, -1.2, 1.2);
       invalidate();
     };
-    const grab = (e: PointerEvent) => canvas.setPointerCapture(e.pointerId);
+    const grab = (e: PointerEvent) => {
+      canvas.setPointerCapture(e.pointerId);
+      entry.current.skip = true;
+      invalidate();
+    };
     canvas.addEventListener("pointerdown", grab);
     canvas.addEventListener("pointermove", drag);
     canvas.style.touchAction = "none";
@@ -372,9 +392,10 @@ function Walker({ plan, held, onLeave }: { plan: Plan; held: Set<string>; onLeav
       canvas.removeEventListener("pointerdown", grab);
       canvas.removeEventListener("pointermove", drag);
     };
-  }, [gl]);
+  }, [gl, entry]);
 
   useFrame((_, delta) => {
+    if (fly(delta)) return;
     // After standing still, delta covers the whole pause and would make you jump, so take
     // one ordinary step. Taking none would lose a quick tap.
     const time = moving.current ? Math.min(delta, 0.1) : 1 / 60;
@@ -393,13 +414,13 @@ function Walker({ plan, held, onLeave }: { plan: Plan; held: Set<string>; onLeav
     }
     camera.position.set(at.current.x, EYE_HEIGHT, at.current.z);
     camera.rotation.set(look.current.pitch, look.current.heading, 0, "YXZ");
-  });
+  }, FIRST);
 
   return null;
 }
 
 /** On-screen arrows, shown only on touch screens. */
-function TouchPad({ held }: { held: Set<string> }) {
+function TouchPad({ held, entry }: { held: Set<string>; entry: RefObject<Entry> }) {
   const buttons = [
     ["forward", "Walk forward", "↑"],
     ["left", "Step left", "←"],
@@ -416,6 +437,7 @@ function TouchPad({ held }: { held: Set<string> }) {
           className={action}
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId);
+            entry.current.skip = true;
             held.add(action);
             invalidate();
           }}
@@ -427,43 +449,6 @@ function TouchPad({ held }: { held: Set<string> }) {
       ))}
     </div>
   );
-}
-
-const TILED: RoomKind[] = ["bathroom", "kitchen", "laundry"];
-const PLAIN: Partial<Record<RoomKind, string>> = { garage: "#b9bdb8", outdoor: "#a9bf96", closet: "#d9cdb8" };
-
-/** Draws one square metre of flooring, which repeats across the room. */
-function floorTexture(kind: RoomKind): THREE.Texture {
-  const size = 256;
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
-  const ctx = canvas.getContext("2d")!;
-  const plain = PLAIN[kind];
-  if (plain) {
-    ctx.fillStyle = plain;
-    ctx.fillRect(0, 0, size, size);
-  } else if (TILED.includes(kind)) {
-    ctx.fillStyle = "#8fa9ae";
-    ctx.fillRect(0, 0, size, size);
-    const tile = size / 2;
-    ctx.fillStyle = "#c9d9db";
-    for (const x of [0, tile]) for (const y of [0, tile]) ctx.fillRect(x + 1, y + 1, tile - 2, tile - 2);
-  } else {
-    const boards = ["#d3ab78", "#cba16d", "#d8b283", "#c99c66", "#d1a873", "#d6af7f"];
-    const board = size / boards.length;
-    boards.forEach((color, i) => {
-      ctx.fillStyle = color;
-      ctx.fillRect(0, i * board, size, board);
-      ctx.fillStyle = "#a87f4f";
-      ctx.fillRect(0, i * board, size, 1);
-      ctx.fillRect((i * 97) % size, i * board, 1, board);
-    });
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
-  return texture;
 }
 
 /** The middle of a room by area, which suits L shapes better than averaging corners. */

@@ -254,11 +254,29 @@ button {
   background: var(--ink);
 }
 
+.quality {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 14px;
+  border-top: 1px solid var(--paper-shade);
+  font-weight: 650;
+}
+
 .room-labels {
   position: absolute;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
+  transition: opacity 0.4s;
+}
+
+/* See-through rather than hidden, so screen readers can still read them out. */
+.room-labels.rising {
+  opacity: 0;
+  /* Fades in, but never out. */
+  transition: none;
 }
 
 .room-labels > div {
@@ -638,6 +656,11 @@ ul {
 @media (prefers-reduced-motion: reduce) {
   .tape {
     animation: none;
+  }
+
+  /* There's no flight to skip. */
+  .hint .skip {
+    display: none;
   }
 }
 

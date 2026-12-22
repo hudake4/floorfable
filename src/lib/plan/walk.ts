@@ -4,7 +4,8 @@ import { clamp, distance, distanceToWall, isInside, pointOnWall, wallPieces, typ
 export type Barrier = { start: Spot; end: Spot; length: number; halfThickness: number };
 
 export const BODY_RADIUS = 0.18;
-const HEAD_HEIGHT = 1.8;
+export const EYE_HEIGHT = 1.6;
+export const HEAD_HEIGHT = 1.8;
 
 export function findBarriers(plan: Plan): Barrier[] {
   return plan.walls.flatMap((wall) =>
@@ -111,6 +112,9 @@ function clearDistance(from: Spot, heading: number, barriers: Barrier[]): number
   // Nothing in the way for 15 m means looking out through a doorway, not across a room.
   return 0;
 }
+
+/** True if a person can stand here without touching anything. */
+export const isClear = (p: Spot, barriers: Barrier[]) => pushAll(p, barriers) === p;
 
 function pushAll(p: Spot, barriers: Barrier[]): Spot {
   for (const b of barriers) {

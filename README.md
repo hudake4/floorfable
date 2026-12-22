@@ -48,11 +48,44 @@ Signing in leaves the page, so a plan you've just uploaded has to be uploaded ag
 
 The code is in `src/lib/auth.ts` (passwords, sessions), `src/lib/fables.ts` (saving) the routes under `src/app/api/auth` and `src/app/api/fables`, and the pages `src/app/login`, `src/app/signup` and `src/components/Masthead.tsx`. Every Fable query includes who owns it, so nobody can open, change or delete another person's.
 
+## Materials
+
+`src/lib/materials.ts` picks a floor for each kind of room: tile in kitchens, bathrooms and laundries, concrete in garages, paving outdoors, and oak-look boards everywhere else. Walls and ceilings are light plaster. Everything is true to scale, so a board is the same width in every room.
+
+The materials are scans from [Poly Haven](https://polyhaven.com), free for any use. They're served by this app from `public/materials`, which lists every source in `SOURCES.md`, and add about 1.1 MB to the first visit for the sample apartment. Plain colours show until they arrive, and stay if they can't be loaded. A picture of a real room adds soft light that brings out their texture, and dims with the daylight.
+
+To swap a scan, change it in `src/lib/materials.ts`, run `node scripts/make-materials.ts`, and copy the average colour it prints back into that file.
+
+## Opening a home
+
+A home opens as a flat plan, and its walls rise in a wave from left to right over two seconds. This plays for the sample, for each new reading and whenever you switch floors. You can turn and zoom throughout, and **Walk through** finishes it at once. If your system asks for reduced motion, the finished home shows straight away.
+
+`src/lib/plan/rise.ts` sets the timing. Only the drawing changes: the plan always has full-height walls, so walking and sunlight are worked out as usual.
+
+## Walking through
+
+**Walk through** flies you down from above and in through the front door, which takes about three seconds. A drag, a tap or any walking key skips to the end, and Esc takes you back above. If your system asks for reduced motion, you start at eye level straight away.
+
+Plans don't say which door is the front one, so `src/lib/plan/entrance.ts` works it out: a door from outside into a hallway if there is one, then a living room, then any other room. It never picks a garage door, and uses a door off a patio or balcony only if there's no other. If no door will do, or the way in is blocked, you come down from above into the largest room. `src/lib/plan/flight.ts` plans a path that stays clear of the walls.
+
 ## Sunlight
 
 The light is even by default. Switch on **Real sunlight** to see where the sun falls for any date, time and city, and press **Play the day** to watch it move. Set which way the top of the plan faces, or the sun will come in on the wrong side.
 
 `src/lib/sun.ts` works out the sun's position, and `src/lib/plan/roof.ts` adds an unseen roof so the sun only gets in through windows and open doors. Every door stands open, including the garage's. Direct sun is accurate; light bouncing around a room is only approximated, so rooms without windows look brighter than they would be. Neighbouring buildings, trees and roof overhangs aren't included. All of this runs in the browser and costs nothing.
+
+## Lighting quality
+
+The view has two quality levels, set under **Quality**:
+
+| | Corner shadows | Film-style colour | Glow around bright windows | Distance blur, from above only |
+| --- | --- | --- | --- | --- |
+| **High** | finer | yes | yes | yes |
+| **Low** | yes | yes | no | no |
+
+The first visit starts on High, or on Low for touch screens and devices with two cores or 2 GB of memory. If frames then prove slow, below about 40 a second, it drops to Low until the page is reloaded. A level you pick yourself is remembered in the browser and never overruled.
+
+`src/lib/quality.ts` holds these rules and `src/lib/use-quality.ts` the level in use; anything that should differ between levels calls `useQuality()`. `src/components/Effects.tsx` sets up the effects, which draw only when the view does. `three` stays below 0.188 because `postprocessing` needs it to.
 
 Reloading the page goes back to the sample. Readings are kept in `.cache/readings`, so uploading the same picture again is instant and free. Delete that folder to clear them.
 

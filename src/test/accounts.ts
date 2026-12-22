@@ -6,6 +6,7 @@ import { afterAll, beforeAll, vi } from "vitest";
 
 import { auth } from "../server/auth.ts";
 import { closeDatabases, db } from "../server/db.ts";
+import { startPasswordTry } from "../server/lockout.ts";
 
 type Person = { email: string; password?: string };
 
@@ -56,6 +57,10 @@ export async function newUser(email: string): Promise<{ cookie: string }> {
   const database = await db();
   database.prepare("UPDATE users SET emailVerified = 1 WHERE email = ?").run(email.toLowerCase());
   return { cookie: cookieFrom(await signIn({ email })) };
+}
+
+export async function tryPasswords(email: string, times: number, now?: number): Promise<boolean[]> {
+  return Promise.all(Array.from({ length: times }, async () => startPasswordTry(email, now)));
 }
 
 export function cookieFrom(response: Response): string {

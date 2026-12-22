@@ -30,6 +30,8 @@ const fieldsSchema = z.object({
   height: sizeSchema,
 });
 
+type Fields = z.infer<typeof fieldsSchema>;
+
 export async function GET(request: Request): Promise<Response> {
   const user = await requireUser(request);
   if (user instanceof Response) {
@@ -47,17 +49,22 @@ export async function POST(request: Request): Promise<Response> {
   if (upload instanceof Response) {
     return upload;
   }
-  const fields = fieldsSchema.safeParse(Object.fromEntries(upload.form));
-  if (!fields.success) {
-    return fail(400, fields.error.issues[0]?.message ?? NOT_SAVED);
+  const fable = readFields(upload.form);
+  if (fable instanceof Response) {
+    return fable;
   }
   const picture = new Uint8Array(await itemAt(upload.files, 0).arrayBuffer());
   const pictureType = await findPictureType(picture);
   if (pictureType === undefined) {
     return fail(415, "That file couldn't be opened. Use a JPG, PNG, WebP or GIF picture.");
   }
-  const id = await createFable(user.id, { ...fields.data, picture, pictureType });
+  const id = await createFable(user.id, { ...fable, picture, pictureType });
   return id === null ? fail(409, FULL) : Response.json({ id }, { status: 201 });
+}
+
+function readFields(form: FormData): Fields | Response {
+  const fields = fieldsSchema.safeParse(Object.fromEntries(form));
+  return fields.success ? fields.data : fail(400, fields.error.issues[0]?.message ?? NOT_SAVED);
 }
 
 async function findPictureType(picture: Uint8Array): Promise<string | undefined> {

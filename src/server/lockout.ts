@@ -1,39 +1,22 @@
-type Failures = { count: number; since: number };
+import { db } from "./db.ts";
+import { fingerprint } from "./fingerprint.ts";
 
 const WINDOW_MS = 15 * 60_000;
-const MAX_FAILURES = 10;
-const CROWDED = 10_000;
-const failures = new Map<string, Failures>();
+const MAX_TRIES = 10;
 
-export function lockedOut(email: string, now = Date.now()): boolean {
-  const record = failures.get(email);
-  return record !== undefined && isRecent(record, now) && record.count >= MAX_FAILURES;
+export async function startPasswordTry(email: string, now = Date.now()): Promise<boolean> {
+  const database = await db();
+  database.prepare("DELETE FROM password_tries WHERE since <= ?").run(now - WINDOW_MS);
+  const { changes } = database
+    .prepare(
+      `INSERT INTO password_tries (person, count, since) VALUES (?, 1, ?)
+       ON CONFLICT (person) DO UPDATE SET count = count + 1, since = excluded.since WHERE count < ?`,
+    )
+    .run(fingerprint(email), now, MAX_TRIES);
+  return changes === 1;
 }
 
-export function recordFailure(email: string, now = Date.now()): void {
-  if (failures.size > CROWDED) {
-    forgetOldFailures(now);
-  }
-  const record = failures.get(email);
-  if (record && isRecent(record, now)) {
-    record.count += 1;
-  } else {
-    failures.set(email, { count: 1, since: now });
-  }
-}
-
-export function forgiveFailures(email: string): void {
-  failures.delete(email);
-}
-
-function isRecent({ since }: Failures, now: number): boolean {
-  return now - since < WINDOW_MS;
-}
-
-function forgetOldFailures(now: number): void {
-  for (const [email, record] of failures) {
-    if (!isRecent(record, now)) {
-      failures.delete(email);
-    }
-  }
+export async function forgetPasswordTries(email: string): Promise<void> {
+  const database = await db();
+  database.prepare("DELETE FROM password_tries WHERE person = ?").run(fingerprint(email));
 }

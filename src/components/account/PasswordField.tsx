@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import type { ReactNode } from "react";
 
 import { MAX_PASSWORD, MIN_PASSWORD } from "../../lib/auth-messages.ts";
-import { CheckIcon, EyeIcon, EyeOffIcon, LockIcon } from "../Icons.tsx";
+import { EyeIcon, EyeOffIcon } from "../Icons.tsx";
 
 type PasswordFieldProps = {
   label: string;
@@ -14,16 +14,15 @@ type PasswordFieldProps = {
 
 export function PasswordField({ label, isNew, value, onChange, aside }: PasswordFieldProps): ReactNode {
   const id = useId();
-  const rulesId = useId();
+  const ruleId = useId();
   const [isShown, setIsShown] = useState(false);
   return (
     <div className="field">
       <div className="label-row">
         <label htmlFor={id}>{label}</label>
-        {aside}
+        {isNew ? <span id={ruleId}>At least {MIN_PASSWORD} characters</span> : aside}
       </div>
       <div className="control">
-        <LockIcon />
         <input
           id={id}
           type={isShown ? "text" : "password"}
@@ -32,7 +31,7 @@ export function PasswordField({ label, isNew, value, onChange, aside }: Password
           required
           minLength={isNew ? MIN_PASSWORD : undefined}
           maxLength={MAX_PASSWORD}
-          aria-describedby={isNew ? rulesId : undefined}
+          aria-describedby={isNew ? ruleId : undefined}
           value={value}
           onChange={(event) => onChange(event.target.value)}
         />
@@ -46,12 +45,6 @@ export function PasswordField({ label, isNew, value, onChange, aside }: Password
           {isShown ? <EyeOffIcon /> : <EyeIcon />}
         </button>
       </div>
-      {isNew && (
-        <p id={rulesId} className="rule" data-met={value.length >= MIN_PASSWORD}>
-          <CheckIcon />
-          At least {MIN_PASSWORD} characters
-        </p>
-      )}
     </div>
   );
 }

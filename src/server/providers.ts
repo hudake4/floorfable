@@ -1,17 +1,15 @@
 import type { BetterAuthOptions } from "better-auth";
 import type { GenericOAuthConfig } from "better-auth/plugins";
-import { importPKCS8, SignJWT } from "jose";
 
+import { hasText } from "../lib/has-text.ts";
 import type { SignInButton } from "../lib/sign-in-button.ts";
+import { APPLE, openApple } from "./apple-keys.ts";
+import type { AppleKeys } from "./apple-keys.ts";
 import { findSetting } from "./env.ts";
 
 type SocialProviders = NonNullable<BetterAuthOptions["socialProviders"]>;
 type ClientKeys = { clientId: string; clientSecret: string };
-type AppleKeys = { clientId: string; teamId: string; keyId: string; privateKey: string };
 type Provider = { button: SignInButton; social?: SocialProviders; oidc?: GenericOAuthConfig };
-
-const APPLE = "https://appleid.apple.com";
-const APPLE_SECRET_SECONDS = 180 * 24 * 60 * 60;
 
 export function findProviders(): Provider[] {
   return [findGoogle(), findApple(), findGitHub(), findPocketId()].filter((provider) => provider !== null);
@@ -36,7 +34,7 @@ function findApple(): Provider | null {
   return (
     keys && {
       button: { id: "apple", label: "Apple" },
-      social: { apple: async () => ({ clientId: keys.clientId, clientSecret: await signAppleSecret(keys) }) },
+      social: { apple: () => openApple(keys) },
     }
   );
 }
@@ -50,7 +48,14 @@ function findPocketId(): Provider | null {
   const discoveryUrl = `${url.replace(/\/$/u, "")}/.well-known/openid-configuration`;
   return {
     button: { id: "pocket-id", label: "Pocket ID" },
-    oidc: { ...keys, providerId: "pocket-id", discoveryUrl, scopes: ["openid", "email", "profile"] },
+    oidc: {
+      ...keys,
+      providerId: "pocket-id",
+      discoveryUrl,
+      scopes: ["openid", "email", "profile"],
+      requireIdTokenVerification: true,
+      accountSubject: ({ tokens, profile }) => (hasText(tokens.idToken) ? (profile.sub ?? "") : ""),
+    },
   };
 }
 
@@ -69,19 +74,6 @@ function findAppleKeys(): AppleKeys | null {
     return null;
   }
   return { clientId, teamId, keyId, privateKey: privateKey.replaceAll(String.raw`\n`, "\n") };
-}
-
-async function signAppleSecret({ clientId, teamId, keyId, privateKey }: AppleKeys): Promise<string> {
-  const key = await importPKCS8(privateKey, "ES256");
-  const now = Math.floor(Date.now() / 1000);
-  return new SignJWT()
-    .setProtectedHeader({ alg: "ES256", kid: keyId })
-    .setIssuer(teamId)
-    .setSubject(clientId)
-    .setAudience(APPLE)
-    .setIssuedAt(now)
-    .setExpirationTime(now + APPLE_SECRET_SECONDS)
-    .sign(key);
 }
 
 export function signInButtons(): SignInButton[] {

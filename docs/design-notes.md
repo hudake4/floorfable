@@ -22,16 +22,34 @@ Code comments aren't allowed in this repo. These are the reasons that names and 
 ## Accounts
 
 - **`auth()` is made on first use,** because `next build` loads the routes, and importing one shouldn't create a database or need the production settings.
+- **Each page checks who is signed in, not the layout around it.** Next.js can keep a layout while the page inside it changes, so a check there can be skipped. The API checks for itself too.
 - **Better Auth and Fables share one database connection** (`src/server/db.ts`), so deleting a user removes their Fables with them.
 - **The check on where a request comes from is switched on by name** (`disableOriginCheck: false`). Better Auth quietly turns it off in tests, which would then prove nothing.
 - **`/api/auth` doesn't use `refuseOtherSites`.** Google, Apple and the others send people back there from their own sites, and Better Auth makes its own checks.
 - **Accounts are joined only when both sides have confirmed the email.** Otherwise someone could sign up with your address, wait for you to arrive through Google, and keep their password for your account. That is why no provider is listed as trusted.
 - **Sessions last 30 days and aren't extended.** Pages can read the session but can't set cookies, so the cookie and the database would drift apart.
-- **The lockout counts wrong passwords per email,** next to Better Auth's limit per address, because guesses can come from many addresses. Emails without an account are counted too, so a lockout doesn't reveal who has one.
+- **A password try is counted before the password is checked,** and forgotten if it was right. Counting afterwards let a burst of guesses through, because they were all checked before the first was counted. Only a new session, or the note that the email is unconfirmed, proves it was right. Any other answer, such as one to a damaged request, proves nothing.
+- **Requests from other websites are refused before a try is counted** (`formCsrfMiddleware` in `src/server/auth-guards.ts`). Better Auth only does this after our check, so any page could have locked someone out through its visitors.
+- **The lockout counts wrong passwords per email,** next to Better Auth's limit per address, because guesses can come from many addresses. Emails without an account are counted too, so a lockout doesn't reveal who has one. Only a fingerprint of the email is kept, because people mistype other people's.
 - **Sign-up is refused up front when email can't be sent.** Otherwise it would leave an account nobody can confirm.
 - **In development the secret is made once and kept in `.data/`,** so restarting doesn't sign you out.
-- **Apple's secret is a token that lasts at most six months.** It is signed when the app starts, so restart it at least that often.
-- **A Fable on show remembers who saved it** (`ownerId`). Signing out keeps it on screen, and the next person to sign in must not save over it.
+- **Apple's secret is signed each time it's used** (`src/server/apple-keys.ts`). It's a token that runs out, and Better Auth reads it only when it asks Apple something, so a getter always gives it a fresh one. Making `auth()` again now and then would also work, but two of them would open transactions on the one database connection at the same time, which fails.
+- **The first start waits for Pocket ID.** If it's down, the app starts without it and tries again when someone uses it. If it answers nothing at all, the first sign-in page takes as long as the connection does to give up.
+- **Emails are sent without making the reply wait** (`src/server/background.ts`). Otherwise a slow or failed one would reveal that an email has an account.
+- **Pocket ID has to send a signed ID token.** `requireIdTokenVerification` makes sure one can be checked, but Better Auth still accepts an answer that has none, so `accountSubject` refuses those.
+- **Every account has a confirmed email before anyone gets in** (`src/server/unconfirmed-accounts.ts`). Another service that hasn't confirmed the address is refused, because its user could be a stranger holding your email.
+- **Until an email is confirmed, a second sign-up removes the first password.** Nobody knows which of the two owns the mailbox, so the password is chosen through a link sent there. Otherwise the owner would confirm an account whose password a stranger chose. An account without a password can't be confirmed with a plain link, not even an older one. Its owner is sent a link to choose a password.
+- **A confirmation link only works in a browser that knows the password** (`src/server/known-browser.ts`), because it signed up there or has just tried to sign in. Anywhere else, the link could be one a stranger asked for, so whoever opens it chooses a password instead. It also means nobody can be signed in to a stranger's account by a link. The cookie isn't signed: it only says something about the browser it's in, and a stranger can't put it into someone else's.
+- **Better Auth only answers the paths the app uses** (`IN_USE` in `src/server/auth-guards.ts`). It offers more, such as changing a password, that would each need the same care.
+- **A password is checked once more after signing in** (`src/server/replaced-passwords.ts`). Checking takes a moment, and a reset in between only ends the sessions that exist by then. The second check comes after the session is saved, so either it notices the new password or the reset ends the session.
+- **Resetting a password confirms the email,** because the link was in the mailbox. The moment an email is confirmed, either way, other services and sessions the account already had are removed. Accounts made before unconfirmed addresses were refused may hold a stranger's. A reset also uses up every other reset link, so an older email can't undo it.
+- **Better Auth and Fables also share transactions.** A Fable or a password try written while a sign-up is being saved is undone if that sign-up fails. Anyone could make one fail with a short password, so `auth-guards.ts` refuses those before the transaction opens. What's left is rare and over within a moment: a service that hasn't confirmed an email, one reset link used twice at once, or a failure of the database itself.
+- **A Fable on show remembers who saved it** (`ownerId`). A session that ends keeps it on screen, so nothing is lost, and the next person to sign in must not save over it.
+- **Requests for Fables say who they're for** (`OWNER_HEADER`). Someone else may have signed in from another tab, and the browser would send their session with a request from this one.
+- **The studio and the top bar start afresh for each person** (`src/components/studio/StudioFrame.tsx`). Following a link to the same page brings the new person's details to the plan the last one had open. Both sit in the page, not the layout, because Next.js keeps a layout as it was.
+- **Signing out loads the sign-in page afresh,** so nothing of the last person is left in the browser's memory for the Back button to show.
+- **The page policy in `next.config.ts` leaves out `/api`,** because headers set there replace a route's own, and saved pictures have a stricter one.
+- **The home on the sign-in page has no furniture or labels.** It opens faster, and the labels would compete with the form.
 
 ## Building the model
 

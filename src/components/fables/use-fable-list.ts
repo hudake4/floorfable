@@ -7,7 +7,7 @@ import { requestFables } from "./fables-api.ts";
 type LoadedFables = { status: "ready"; fables: FableSummary[] } | { status: "failed" | "signed-out"; fables: [] };
 type FableList = { status: "loading" | "ready" | "failed"; fables: FableSummary[]; reload: () => Promise<void> };
 
-export function useFableList(onSignedOut: () => void): FableList {
+export function useFableList(ownerId: string, onSignedOut: () => void): FableList {
   const [list, setList] = useState<Pick<FableList, "status" | "fables">>({ status: "loading", fables: [] });
 
   function accept({ status, fables }: LoadedFables): void {
@@ -23,21 +23,21 @@ export function useFableList(onSignedOut: () => void): FableList {
   useEffect(() => {
     const controller = new AbortController();
     async function loadFirst(): Promise<void> {
-      const loaded = await loadFables(controller.signal);
+      const loaded = await loadFables(ownerId, controller.signal);
       if (!controller.signal.aborted) {
         acceptFirst(loaded);
       }
     }
     void loadFirst();
     return () => controller.abort();
-  }, []);
+  }, [ownerId]);
 
-  return { ...list, reload: async () => accept(await loadFables(null)) };
+  return { ...list, reload: async () => accept(await loadFables(ownerId, null)) };
 }
 
-async function loadFables(signal: AbortSignal | null): Promise<LoadedFables> {
+async function loadFables(ownerId: string, signal: AbortSignal | null): Promise<LoadedFables> {
   try {
-    return { status: "ready", fables: await requestFables(signal) };
+    return { status: "ready", fables: await requestFables(ownerId, signal) };
   } catch (error) {
     if (error instanceof SignedOutError) {
       return { status: "signed-out", fables: [] };

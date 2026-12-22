@@ -4,8 +4,16 @@ import { z } from "zod";
 import { auth, currentUser } from "../../../../server/auth.ts";
 import { db } from "../../../../server/db.ts";
 import { canSendEmail, sendEmail } from "../../../../server/email.ts";
-import { recordFailure } from "../../../../server/lockout.ts";
-import { callAuth, cookieFrom, newUser, signIn, signUp, tempAccounts } from "../../../../test/accounts.ts";
+import {
+  callAuth,
+  cookieFrom,
+  newUser,
+  signIn,
+  signUp,
+  tempAccounts,
+  tryPasswords,
+} from "../../../../test/accounts.ts";
+import { follow, lastEmail, linkInEmail, resetToken } from "../../../../test/mailbox.ts";
 
 vi.mock(import("../../../../server/email.ts"), () => ({
   canSendEmail: vi.fn<() => boolean>(),
@@ -16,23 +24,6 @@ const bodySchema = z.record(z.string(), z.unknown());
 const tokenRowSchema = z.object({ token: z.string() });
 
 tempAccounts();
-
-const lastEmail = () => vi.mocked(sendEmail).mock.lastCall?.[0];
-
-function linkInEmail() {
-  const link = /http\S+/u.exec(lastEmail()?.text ?? "");
-  return link?.[0] ?? "";
-}
-
-async function follow(link: string) {
-  const { handler } = await auth();
-  return handler(new Request(link));
-}
-
-async function resetToken() {
-  const page = await follow(linkInEmail());
-  return new URL(page.headers.get("location") ?? "", "http://localhost").searchParams.get("token");
-}
 
 async function userWith(cookie: string) {
   return currentUser(new Headers({ cookie, host: "localhost" }));
@@ -52,13 +43,13 @@ describe("accounts", () => {
     const created = await signUp({ email: "New@Example.com" });
 
     expect(created.status).toBe(200);
-    expect(cookieFrom(created)).toBe("");
+    expect(cookieFrom(created)).not.toContain("session");
     await expect(signIn({ email: "new@example.com" }).then(codeOf)).resolves.toMatchObject({
       status: 403,
       body: { code: "EMAIL_NOT_VERIFIED" },
     });
 
-    const verified = await follow(linkInEmail());
+    const verified = await follow(linkInEmail(), cookieFrom(created));
 
     expect(verified.headers.get("set-cookie")).toMatch(/HttpOnly; SameSite=Lax/u);
     await expect(userWith(cookieFrom(verified))).resolves.toMatchObject({ email: "new@example.com" });
@@ -83,6 +74,15 @@ describe("accounts", () => {
     expect(Object.keys(taken.body)).toStrictEqual(Object.keys(free.body));
   });
 
+  it("can only do what the app offers", async () => {
+    const { cookie } = await newUser("changer@example.com");
+    const change = { currentPassword: "correct horse battery", newPassword: "another good one" };
+    const changed = await callAuth("/change-password", change, { cookie });
+    const renamed = await callAuth("/update-user", { name: "Someone" }, { cookie });
+
+    expect([changed.status, renamed.status]).toStrictEqual([404, 404]);
+  });
+
   it("never keep the password itself", async () => {
     await signUp({ email: "grace@example.com", password: "hopper-hopper" });
     const database = await db();
@@ -92,11 +92,18 @@ describe("accounts", () => {
     expect(JSON.stringify(rows)).not.toContain("hopper-hopper");
   });
 
-  it("can't be made with a password that's too short", async () => {
-    await expect(signUp({ email: "short@example.com", password: "short" }).then(codeOf)).resolves.toMatchObject({
-      status: 400,
-      body: { code: "PASSWORD_TOO_SHORT" },
-    });
+  it.each([
+    ["INVALID_EMAIL", { email: "nowhere", password: "long enough" }],
+    ["PASSWORD_TOO_SHORT", { email: "hasty@example.com", password: "short" }],
+    ["PASSWORD_TOO_LONG", { email: "hasty@example.com", password: "x".repeat(201) }],
+  ])("are refused for %s before a transaction opens that others would share", async (code, person) => {
+    const prepare = vi.spyOn(await db(), "prepare");
+    const refused = await codeOf(await signUp(person));
+    const statements = prepare.mock.calls.map(([statement]) => statement.toLowerCase());
+    prepare.mockRestore();
+
+    expect(refused).toMatchObject({ status: 400, body: { code } });
+    expect(statements).not.toContain("begin");
   });
 
   it("can't be made while no email can be sent", async () => {
@@ -125,15 +132,69 @@ describe("signing in", () => {
 
   it("stops after ten wrong passwords from different addresses, even with the right one", async () => {
     await newUser("guessed@example.com");
-    for (let count = 0; count < 9; count++) {
-      recordFailure("guessed@example.com");
-    }
+    await tryPasswords("guessed@example.com", 9);
     await signIn({ email: "Guessed@example.com", password: "the tenth guess" });
 
     await expect(signIn({ email: "guessed@example.com" }).then(codeOf)).resolves.toMatchObject({
       status: 429,
       body: { code: "LOCKED_OUT" },
     });
+  });
+
+  it("doesn't let more guesses through when they arrive all at once", async () => {
+    await newUser("burst@example.com");
+    const guesses = Array.from({ length: 14 }, async () => signIn({ email: "burst@example.com", password: "a guess" }));
+    const responses = await Promise.all(guesses);
+    const statuses = responses.map(({ status }) => status);
+
+    expect(statuses.filter((status) => status === 401)).toHaveLength(10);
+    expect(statuses.filter((status) => status === 429)).toHaveLength(4);
+  });
+
+  it.each([
+    ["no password", {}],
+    ["a password that isn't text", { password: 1 }],
+    ["a password that's too long", { password: "x".repeat(201) }],
+  ])("neither forgets nor counts guesses after a request with %s", async (name, rest) => {
+    const email = `${name.replaceAll(/\W/gu, "-")}@example.com`;
+    await newUser(email);
+    await tryPasswords(email, 9);
+    const malformed = await callAuth("/sign-in/email", { email, ...rest });
+    const tenth = await signIn({ email, password: "the tenth guess" });
+    const eleventh = await signIn({ email, password: "the eleventh guess" });
+
+    expect([malformed.status, tenth.status, eleventh.status]).toStrictEqual([400, 401, 429]);
+  });
+
+  it("can't be blocked for someone by another website", async () => {
+    await newUser("target@example.com");
+    const { handler } = await auth();
+    const attacks = Array.from({ length: 10 }, async (_, index) =>
+      handler(
+        new Request("http://localhost/api/auth/sign-in/email", {
+          method: "POST",
+          body: "email=target%40example.com&password=x",
+          headers: {
+            "content-type": "application/x-www-form-urlencoded",
+            origin: "http://evil.example",
+            "sec-fetch-site": "cross-site",
+            "sec-fetch-mode": "no-cors",
+            "x-forwarded-for": `10.9.0.${index + 1}`,
+          },
+        }),
+      ),
+    );
+    const refused = await Promise.all(attacks);
+    const owner = await signIn({ email: "target@example.com" });
+
+    expect(new Set(refused.map(({ status }) => status))).toStrictEqual(new Set([403]));
+    expect(owner.status).toBe(200);
+  });
+
+  it("sends a sign-in that went wrong at another service back to the sign-in page", async () => {
+    const response = await follow("http://localhost/api/auth/callback/google?code=stolen&state=unknown");
+
+    expect(response.headers.get("location")).toMatch(/^\/login\?error=state_/u);
   });
 
   it("is refused from other websites", async () => {
@@ -183,9 +244,7 @@ describe("a forgotten password", () => {
   it("can be replaced once with the link, which signs everyone out and ends a lockout", async () => {
     const email = "forgot@example.com";
     const { cookie } = await newUser(email);
-    for (let count = 0; count < 10; count++) {
-      recordFailure(email);
-    }
+    await tryPasswords(email, 10);
     await callAuth("/request-password-reset", { email, redirectTo: "/reset-password" });
     const token = await resetToken();
     const newPassword = "a brand new one";

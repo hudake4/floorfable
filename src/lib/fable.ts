@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import { rawPlanSchema } from "./plan/schema.ts";
 
+export const OWNER_HEADER = "x-fable-owner";
+
 export const MAX_TITLE = 80;
 
 const sunSettingsSchema = z.object({

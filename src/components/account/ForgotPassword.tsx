@@ -36,7 +36,7 @@ export function ForgotPassword(): ReactNode {
   return (
     <>
       <header>
-        <h1>Forgot your password?</h1>
+        <h2>Forgot your password?</h2>
         <p>Enter your email and we&apos;ll send a link to set a new one.</p>
       </header>
       <AuthProblem problem={problem} />
@@ -44,7 +44,7 @@ export function ForgotPassword(): ReactNode {
         <EmailField value={email} onChange={setEmail} />
         <SubmitButton label="Send the link" working={working} />
       </AccountForm>
-      <p className="auth-fine">
+      <p>
         <Link href="/login">Back to sign in</Link>
       </p>
     </>

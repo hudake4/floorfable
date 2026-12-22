@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 
 import { errorReplySchema } from "../../../lib/api-replies.ts";
-import { fableListReplySchema, fableSchema, savedFableReplySchema } from "../../../lib/fable.ts";
+import { fableListReplySchema, fableSchema, OWNER_HEADER, savedFableReplySchema } from "../../../lib/fable.ts";
 import { SAMPLE_IMAGE, samplePlan } from "../../../lib/sample.ts";
 import { db } from "../../../server/db.ts";
 import { MAX_FABLES } from "../../../server/fables.ts";
@@ -137,6 +137,18 @@ describe("whose Fables they are", () => {
     await expect(titles(bob)).resolves.toStrictEqual([]);
     await expect(statusesFor(bob, id)).resolves.toStrictEqual([404, 404, 404, 404]);
     await expect(open(ann, id)).resolves.toMatchObject({ title: "Ann's house" });
+  });
+
+  it("answers nothing meant for whoever was signed in before", async () => {
+    const bob = await newUser("later@example.com");
+    const id = await save(bob);
+    const oldTab = { ...bob, [OWNER_HEADER]: "whoever was here before" };
+    const saved = await post(oldTab);
+    const listed = await list(read(oldTab));
+
+    expect([saved.status, listed.status]).toStrictEqual([401, 401]);
+    await expect(statusesFor(oldTab, id)).resolves.toStrictEqual([401, 401, 401, 401]);
+    await expect(titles(bob)).resolves.toStrictEqual(["Flat"]);
   });
 
   it("needs somebody signed in for everything", async () => {

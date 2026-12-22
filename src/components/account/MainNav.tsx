@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 
 import { FablesIcon, StudioIcon } from "../Icons.tsx";
 
-export function MainNav({ isSignedIn }: { isSignedIn: boolean }): ReactNode {
+export function MainNav(): ReactNode {
   const here = usePathname();
   return (
     <nav className="main-nav" aria-label="Main">
@@ -17,14 +17,12 @@ export function MainNav({ isSignedIn }: { isSignedIn: boolean }): ReactNode {
             Studio
           </Link>
         </li>
-        {isSignedIn && (
-          <li>
-            <Link href="/#fables">
-              <FablesIcon />
-              Your Fables
-            </Link>
-          </li>
-        )}
+        <li>
+          <Link href="/#fables">
+            <FablesIcon />
+            Your Fables
+          </Link>
+        </li>
       </ul>
     </nav>
   );

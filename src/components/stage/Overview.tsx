@@ -7,10 +7,17 @@ import { PerspectiveCamera } from "three";
 import type { Plan } from "../../lib/plan/model.ts";
 import { LabelTracker } from "./LabelTracker.tsx";
 import type { RiseRef } from "./rise.ts";
+import type { Direction } from "./seen-from.ts";
 
-type OverviewProps = { plan: Plan; size: number; labels: RefObject<HTMLDivElement | null>; rise: RiseRef };
+type OverviewProps = {
+  plan: Plan;
+  size: number;
+  labels: RefObject<HTMLDivElement | null>;
+  rise: RiseRef;
+  seenFrom: Direction;
+};
 
-export function Overview({ plan, size, labels, rise }: OverviewProps): ReactNode {
+export function Overview({ plan, size, labels, rise, seenFrom }: OverviewProps): ReactNode {
   const { camera, size: view } = useThree();
   const placed = useRef(false);
 
@@ -20,10 +27,10 @@ export function Overview({ plan, size, labels, rise }: OverviewProps): ReactNode
     }
     placed.current = true;
     const distance = distanceToFit(plan, camera.fov, view.width / view.height);
-    camera.position.set(distance * 0.12, distance * 0.9, distance * 0.42);
+    camera.position.set(...seenFrom).multiplyScalar(distance);
     camera.lookAt(0, 0, 0);
     invalidate();
-  }, [camera, view, plan]);
+  }, [camera, view, plan, seenFrom]);
 
   return (
     <>

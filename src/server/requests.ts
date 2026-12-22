@@ -1,6 +1,7 @@
 import type { z } from "zod";
 
 import type { ErrorReply } from "../lib/api-replies.ts";
+import { OWNER_HEADER } from "../lib/fable.ts";
 import { hasText } from "../lib/has-text.ts";
 import type { User } from "../lib/user.ts";
 import { currentUser } from "./auth.ts";
@@ -19,7 +20,11 @@ export function fail(status: number, error: string): Response {
 
 export async function requireUser(request: Request): Promise<User | Response> {
   const user = await currentUser(request.headers);
-  return user ?? fail(401, "Sign in to use your own floor plans and Fables.");
+  if (!user) {
+    return fail(401, "Sign in to use your own floor plans and Fables.");
+  }
+  const expected = request.headers.get(OWNER_HEADER) ?? user.id;
+  return expected === user.id ? user : fail(401, "Someone else is signed in now. Sign in again to carry on.");
 }
 
 export async function requireUserOnThisSite(request: Request): Promise<User | Response> {

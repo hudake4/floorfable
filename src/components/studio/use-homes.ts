@@ -25,9 +25,9 @@ export type Homes = {
   cancel: () => void;
 };
 
-export function useHomes(): Homes {
+export function useHomes(onSignedOut: () => void): Homes {
   const { home, building, mode, changeMode, show, setBuilding, changeHome, createUrl } = useShownHome();
-  const { progress, problem, report, clearProblem, run, cancel } = useLatestJob();
+  const { progress, problem, report, clearProblem, run, cancel } = useLatestJob(onSignedOut);
 
   async function read({ picture, title, again, signal }: Reading): Promise<Home> {
     report({ task: `Reading ${title}`, patience: "A detailed plan can take a few minutes.", picture });

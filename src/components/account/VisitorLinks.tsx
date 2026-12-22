@@ -1,21 +1,13 @@
-"use client";
-
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
 export function VisitorLinks(): ReactNode {
-  const here = usePathname();
   return (
     <div className="account visitor">
-      <Link href="/login" aria-current={here === "/login" ? "page" : undefined}>
-        Sign in
-      </Link>
-      <Link href="/signup" aria-current={here === "/signup" ? "page" : undefined}>
+      <Link href="/login">Sign in</Link>
+      <Link href="/signup">
         <span className="long">Create account</span>
-        <span className="short" aria-hidden="true">
-          Sign up
-        </span>
+        <span className="short">Sign up</span>
       </Link>
     </div>
   );

@@ -1,13 +1,16 @@
+"use client";
+
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import type { User } from "../../lib/user.ts";
 import { LogoMark } from "../Icons.tsx";
 import { AccountMenu } from "./AccountMenu.tsx";
 import { MainNav } from "./MainNav.tsx";
+import { useSession } from "./use-session.ts";
 import { VisitorLinks } from "./VisitorLinks.tsx";
 
-export function Masthead({ user }: { user: User | null }): ReactNode {
+export function Masthead(): ReactNode {
+  const { user } = useSession();
   return (
     <header className="masthead">
       <Link href="/" aria-label="Floorfable, home">
@@ -16,8 +19,14 @@ export function Masthead({ user }: { user: User | null }): ReactNode {
           Floor<span>fable</span>
         </span>
       </Link>
-      <MainNav isSignedIn={user !== null} />
-      {user ? <AccountMenu user={user} /> : <VisitorLinks />}
+      {user ? (
+        <>
+          <MainNav />
+          <AccountMenu user={user} />
+        </>
+      ) : (
+        <VisitorLinks />
+      )}
     </header>
   );
 }

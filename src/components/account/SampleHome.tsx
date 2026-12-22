@@ -1,23 +1,33 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { ReactNode } from "react";
 
 import { buildPlan } from "../../lib/plan/build.ts";
 import { samplePlan } from "../../lib/sample.ts";
+import { HideIfBroken } from "../HideIfBroken.tsx";
 import { LazyStage } from "../LazyStage.tsx";
-import type { ViewMode } from "../stage/view-mode.ts";
+
+const FROM_THE_FRONT_CORNER = [-0.4, 0.68, 0.62] as const;
 
 export function SampleHome(): ReactNode {
   const plan = useMemo(() => buildPlan(samplePlan), []);
-  const [mode, setMode] = useState<ViewMode>("model");
   return (
-    <aside className="auth-home">
-      <div className="auth-model" aria-hidden="true">
-        <LazyStage plan={plan} mode={mode} units="ft" sun={null} furnished onLeaveWalk={() => setMode("model")} />
+    <section className="sample-home" aria-label="The sample home">
+      <div className="sample-model" aria-hidden="true" inert>
+        <HideIfBroken>
+          <LazyStage
+            plan={plan}
+            mode="model"
+            units="ft"
+            sun={null}
+            furnished={false}
+            seenFrom={FROM_THE_FRONT_CORNER}
+          />
+        </HideIfBroken>
       </div>
-      <Link href="/">Look around the sample home</Link>
-    </aside>
+      <Link href="/sample">Look around the sample home</Link>
+    </section>
   );
 }

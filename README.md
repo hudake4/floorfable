@@ -13,7 +13,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. The sample apartment works straight away. To read your own floor plans, give the app access to Claude and restart it:
+Open http://localhost:3000. You start at the sign-in page. **Look around the sample home** works without an account; for everything else, create one, and find the link that confirms your email in the terminal. To read your own floor plans, give the app access to Claude and restart it:
 
 ```bash
 ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
@@ -43,36 +43,39 @@ The models are Kenney's Furniture Kit, which is in the public domain (CC0). `pub
 
 ## Accounts and Fables
 
-Create an account from the bar across the top (or at `/signup`), or sign in at `/login`. Then save the floor plan on show as a **Fable**. A Fable keeps the picture you uploaded, what Claude read from it, its name, the units and the sun settings. Open it from **Your Fables** in the sidebar, which the account menu and the **Your Fables** link in the top bar jump to, on any device you sign in on. The model comes back as you left it. **Save changes** writes over the open Fable and **Save a copy** makes a second one, handy for trying a different set-up. You can keep 50.
+The app opens at the sign-in page, `/login`, and the studio at `/` needs an account. Once signed in, save the floor plan on show as a **Fable**. A Fable keeps the picture you uploaded, what Claude read from it, its name, the units and the sun settings. Open it from **Your Fables** in the sidebar, which the account menu and the **Your Fables** link in the top bar jump to, on any device you sign in on. The model comes back as you left it. **Save changes** writes over the open Fable and **Save a copy** makes a second one, handy for trying a different set-up. You can keep 50.
 
-The sample apartment is open to everyone. Reading your own floor plan needs an account.
+The sample apartment, at `/sample`, is open to everyone. Reading your own floor plan needs an account.
 
 Everything is kept in one SQLite file, `.data/floorfable.db`, which is created on first use. Set `FLOORFABLE_DATA_DIR` to keep it somewhere else. Back that file up, because it is the only copy; deleting it deletes every account and Fable. If you ran an earlier version of accounts, delete `.data/` once before starting this one.
 
 ### Signing in
 
-[Better Auth](https://better-auth.com) handles sign-in. Signing up with an email and password sends a link to confirm the address, and you can't sign in until you've opened it. **Forgot password?** sends a link to choose a new one, which also signs you out everywhere. No email service is connected yet, so `npm run dev` prints these emails, links included, in the terminal.
+[Better Auth](https://better-auth.com) handles sign-in. Signing up with an email and password sends a link to confirm the address, and you can't sign in until you've opened it. Open it in the browser you signed up in, or try to sign in first; anywhere else you're asked to choose a new password, in case someone else used your address. **Forgot password?** sends a link to choose a new one, which also signs you out everywhere. No email service is connected yet, so `npm run dev` prints these emails, links included, in the terminal.
 
 You can also offer Google, GitHub, Apple and [Pocket ID](https://pocket-id.org). Each button appears once its keys are in `.env.local`; `.env.example` lists them. Tell each service to send people back to `http://localhost:3000/api/auth/callback/google`, ending in `github`, `apple` or `pocket-id` for the others. Apple only accepts a public https address, so it can't be tried on your own computer.
 
 - Someone who signs in two ways with the same email gets one account, but only if the email is confirmed both here and by the other service.
+- A service that hasn't confirmed someone's email can't be used to sign in. In Pocket ID, an administrator marks emails as verified.
 - Passwords are stored as salted scrypt hashes, never as text. Signing in sets a cookie that scripts can't read, good for 30 days, and signing out ends it on the server too.
-- Ten wrong passwords for one email locks it for 15 minutes. That also stops its owner for a while, unless they reset the password.
-- Signing up with an email that's taken looks the same as any other sign-up. The owner gets an email about it.
-- Requests that another website makes through your browser are refused.
+- Ten wrong passwords for one email locks it for 15 minutes from the last one, even if they arrive all at once or the app restarts. That also stops its owner for a while, unless they reset the password.
+- Signing up with an email that's taken looks the same as any other sign-up. The owner gets a message about it. If the address was never confirmed, the message has a link to choose the password, and any password chosen before stops working.
+- Requests that another website makes through your browser are refused, and other websites can't show Floorfable inside a frame.
+- If one service's keys are wrong, only its button stops working.
 - There's no account deletion yet.
 
-Signing in leaves the page, so a floor plan on show has to be opened again afterwards. Signing out from the account menu keeps what's on screen. Pictures of the screens are in `docs/`.
+Signing out goes back to the sign-in page. If your session ends while you work, the floor plan stays on screen with a note to sign in again; signing in then leaves the page, so the plan has to be opened again. Pictures of the screens are in `docs/`.
 
-`src/server/auth.ts` and `src/server/auth-options.ts` set up Better Auth, `src/server/providers.ts` the other services and `src/server/email.ts` the emails. `src/server/fables.ts` saves Fables, and every query in it includes who owns them, so nobody can open, change or delete another person's.
+`src/server/auth.ts` and `src/server/auth-options.ts` set up Better Auth, `src/server/providers.ts` the other services and `src/server/email.ts` the emails. `requireSignedIn` in `src/server/signed-in-user.ts` guards pages, and `requireUser` in `src/server/requests.ts` guards the API. `src/server/fables.ts` saves Fables, and every query in it includes who owns them, so nobody can open, change or delete another person's.
 
 ### Before putting it online
 
-`npm start` needs `BETTER_AUTH_URL` and `BETTER_AUTH_SECRET`. These are still missing:
+`npm start` needs `BETTER_AUTH_URL`, which must be https unless it's your own computer, and a `BETTER_AUTH_SECRET` of at least 32 characters. Nobody can sign in until both are right; the terminal says what's wrong. Set `TRUSTED_PROXIES` to the address of your proxy, so limits count each visitor separately and nobody can fake their address. It takes IP addresses and ranges, separated by commas.
+
+These are still missing:
 
 - an email service in `src/server/email.ts`. Until then, signing up and resetting a password with an email are refused in production
 - a limit on how many plans each person can have read
-- telling Better Auth which header of your proxy holds the visitor's address, so its rate limit counts visitors separately
 
 ## Materials
 

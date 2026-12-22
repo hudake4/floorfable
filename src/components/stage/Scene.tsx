@@ -14,6 +14,7 @@ import { Overview } from "./Overview.tsx";
 import { RedrawAfterLoss } from "./RedrawAfterLoss.tsx";
 import { notRisen } from "./rise.ts";
 import { RiseClock } from "./RiseClock.tsx";
+import type { Direction } from "./seen-from.ts";
 import type { FurnitureState } from "./use-furniture.ts";
 import type { HeldActions } from "./walk-actions.ts";
 import { Walker } from "./Walker.tsx";
@@ -28,11 +29,12 @@ type SceneProps = {
   held: HeldActions;
   entry: EntryRef;
   labels: RefObject<HTMLDivElement | null>;
+  seenFrom: Direction;
   onLeaveWalk: () => void;
 };
 
 export function Scene(props: SceneProps): ReactNode {
-  const { plan, size, walking, units, sun, furniture, held, entry, labels, onLeaveWalk } = props;
+  const { plan, size, walking, units, sun, furniture, held, entry, labels, seenFrom, onLeaveWalk } = props;
   const rise = useRef(notRisen());
   return (
     <>
@@ -44,7 +46,7 @@ export function Scene(props: SceneProps): ReactNode {
       {walking ? (
         <Walker plan={plan} furniture={furniture} held={held} entry={entry} onLeave={onLeaveWalk} />
       ) : (
-        <Overview plan={plan} size={size} labels={labels} rise={rise} />
+        <Overview plan={plan} size={size} labels={labels} rise={rise} seenFrom={seenFrom} />
       )}
       <Effects walking={walking} reach={Math.hypot(plan.width, plan.depth) / 2 + size * 0.15} />
       <RedrawAfterLoss />

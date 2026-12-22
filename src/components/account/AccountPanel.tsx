@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 
 import type { User } from "../../lib/user.ts";
@@ -10,14 +9,12 @@ import { useAuthAttempt } from "./use-auth-attempt.ts";
 type AccountPanelProps = { id: string; user: User; onClose: () => void };
 
 export function AccountPanel({ id, user, onClose }: AccountPanelProps): ReactNode {
-  const router = useRouter();
   const { working, problem, attempt } = useAuthAttempt();
 
   async function signOut(): Promise<void> {
     const failure = await attempt(async () => authClient.signOut());
     if (!failure) {
-      onClose();
-      router.refresh();
+      globalThis.location.replace("/login");
     }
   }
 

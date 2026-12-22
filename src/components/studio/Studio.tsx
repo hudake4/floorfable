@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import type { FableSettings } from "../../lib/fable.ts";
 import type { Units } from "../../lib/plan/units.ts";
 import type { User } from "../../lib/user.ts";
+import { useSession } from "../account/use-session.ts";
 import { LazyStage } from "../LazyStage.tsx";
 import { SunPanel } from "../sun/SunPanel.tsx";
 import { FablesSection } from "./FablesSection.tsx";
@@ -19,7 +20,8 @@ import { useSun } from "./use-sun.ts";
 
 export function Studio({ user }: { user: User | null }): ReactNode {
   const [units, setUnits] = useState<Units>("ft");
-  const homes = useHomes();
+  const { wasSignedOut, noteSignedOut } = useSession();
+  const homes = useHomes(noteSignedOut);
   const { home, building, mode, progress, problem, changeMode, upload, pick, readAgain, cancel } = homes;
   const [furnished, setFurnished] = useState(true);
   const { isOn, sun, timesRestored, toggle, change, restore } = useSun();
@@ -51,12 +53,20 @@ export function Studio({ user }: { user: User | null }): ReactNode {
         <header>
           <h1>Upload a floor plan and walk through it in 3D.</h1>
         </header>
-        <UploadBox isSignedIn={user !== null} progress={progress} problem={problem} onFile={upload} onCancel={cancel} />
+        <UploadBox
+          isSignedIn={user !== null && !wasSignedOut}
+          progress={progress}
+          problem={problem}
+          onFile={upload}
+          onCancel={cancel}
+        />
         <FablesSection
           user={user}
+          wasSignedOut={wasSignedOut}
           homes={homes}
           settings={{ units, sun: { on: isOn, settings: sun } }}
           onRestore={restoreSettings}
+          onSignedOut={noteSignedOut}
         />
         {building && <FloorPicker building={building} shownHome={home} progress={progress} onPick={pick} />}
         <PlanDetails

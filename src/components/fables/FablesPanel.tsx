@@ -11,6 +11,7 @@ import { SaveFable } from "./SaveFable.tsx";
 import { useFableList } from "./use-fable-list.ts";
 
 type FablesPanelProps = {
+  ownerId: string;
   shownId: string | null;
   title: string;
   busy: boolean;
@@ -24,10 +25,10 @@ type FablesPanelProps = {
 type Message = { text: string; isProblem: boolean };
 
 export function FablesPanel(props: FablesPanelProps): ReactNode {
-  const { shownId, title, busy, onRename, onSave, onOpen, onDeleted, onSignedOut } = props;
+  const { ownerId, shownId, title, busy, onRename, onSave, onOpen, onDeleted, onSignedOut } = props;
   const [message, setMessage] = useState<Message | null>(null);
   const [working, setWorking] = useState(false);
-  const { status, fables, reload } = useFableList(onSignedOut);
+  const { status, fables, reload } = useFableList(ownerId, onSignedOut);
   const isBusy = busy || working;
 
   async function attempt(job: () => Promise<void>, done: string): Promise<void> {
@@ -40,7 +41,7 @@ export function FablesPanel(props: FablesPanelProps): ReactNode {
   }
 
   async function discard(id: string): Promise<void> {
-    await deleteFable(id);
+    await deleteFable({ id, ownerId });
     onDeleted(id);
   }
 

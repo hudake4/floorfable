@@ -9,19 +9,23 @@ import type { Homes } from "./use-homes.ts";
 
 type FablesSectionProps = {
   user: User | null;
+  wasSignedOut: boolean;
   homes: Homes;
   settings: FableSettings;
   onRestore: (settings: FableSettings) => void;
+  onSignedOut: () => void;
 };
 
-export function FablesSection({ user, homes, settings, onRestore }: FablesSectionProps): ReactNode {
-  const { shownId, wasSignedOut, save, open, forget, leave } = useFables({ user, homes, settings, onRestore });
-  if (!user) {
+export function FablesSection(props: FablesSectionProps): ReactNode {
+  const { user, wasSignedOut, homes, settings, onRestore, onSignedOut } = props;
+  const { shownId, save, open, forget } = useFables({ user, homes, settings, onRestore });
+  if (!user || wasSignedOut) {
     return <VisitorFables wasSignedOut={wasSignedOut} />;
   }
   return (
     <FablesPanel
       key={user.id}
+      ownerId={user.id}
       shownId={shownId}
       title={homes.home.title}
       busy={homes.progress !== null}
@@ -29,7 +33,7 @@ export function FablesSection({ user, homes, settings, onRestore }: FablesSectio
       onSave={save}
       onOpen={open}
       onDeleted={forget}
-      onSignedOut={leave}
+      onSignedOut={onSignedOut}
     />
   );
 }

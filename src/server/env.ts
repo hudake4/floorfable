@@ -18,3 +18,8 @@ export function findSetting(name: string): string | null {
   const value = process.env[name];
   return hasText(value) ? value : null;
 }
+
+export function findList(name: string): string[] {
+  const entries = (findSetting(name) ?? "").split(",").map((entry) => entry.trim());
+  return entries.filter((entry) => hasText(entry));
+}

@@ -19,12 +19,12 @@ export function CheckEmail({ children, onResend, onBack }: CheckEmailProps): Rea
   }
 
   return (
-    <div className="auth-message" role="status">
-      <h1>Check your email</h1>
+    <div className="account-message" role="status">
+      <h2>Check your email</h2>
       <p>{children}</p>
       <AuthProblem problem={problem} />
       {wasResent && <p>Sent again.</p>}
-      <p className="auth-links">
+      <p className="account-links">
         <button
           type="button"
           className="link"

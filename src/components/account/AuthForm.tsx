@@ -8,7 +8,6 @@ import { withNext } from "../../lib/redirect.ts";
 import type { SignInButton } from "../../lib/sign-in-button.ts";
 import { authClient } from "./auth-client.ts";
 import { AuthProblem } from "./AuthProblem.tsx";
-import { AuthTabs } from "./AuthTabs.tsx";
 import { CheckEmail } from "./CheckEmail.tsx";
 import { CredentialsForm } from "./CredentialsForm.tsx";
 import { ProviderButtons } from "./ProviderButtons.tsx";
@@ -46,8 +45,11 @@ export function AuthForm({ isCreating, next, buttons, problem: firstProblem }: A
 
   return (
     <>
-      <AuthTabs isCreating={isCreating} next={next} />
-      <AuthHeading isCreating={isCreating} />
+      <p className="account-lead">
+        {isCreating
+          ? "Create an account to walk through your own floor plans."
+          : "Sign in to walk through your own floor plans."}
+      </p>
       <AuthProblem problem={problem} />
       <ProviderButtons
         buttons={buttons}
@@ -64,22 +66,18 @@ export function AuthForm({ isCreating, next, buttons, problem: firstProblem }: A
         onChange={setCredentials}
         onSubmit={submit}
       />
-      <p className="auth-fine">
-        No account needed for the sample home. <Link href="/">Open the studio</Link>
-      </p>
+      <OtherWayIn isCreating={isCreating} next={next} />
     </>
   );
 }
 
-function AuthHeading({ isCreating }: { isCreating: boolean }): ReactNode {
+function OtherWayIn({ isCreating, next }: Pick<AuthFormProps, "isCreating" | "next">): ReactNode {
   return (
-    <header>
-      <h1>{isCreating ? "Create your account" : "Welcome back"}</h1>
-      <p>
-        {isCreating
-          ? "Walk through your own floor plans, and save them as Fables."
-          : "Sign in to walk through your own floor plans."}
-      </p>
-    </header>
+    <p>
+      {isCreating ? "Already have an account?" : "New here?"}{" "}
+      <Link href={withNext(isCreating ? "/login" : "/signup", next)}>
+        {isCreating ? "Sign in" : "Create an account"}
+      </Link>
+    </p>
   );
 }

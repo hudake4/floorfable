@@ -10,6 +10,8 @@ import type { SunSettings } from "../../lib/sun.ts";
 import { onTheGround } from "./entry.ts";
 import { RoomLabels } from "./RoomLabels.tsx";
 import { Scene } from "./Scene.tsx";
+import { FROM_ABOVE } from "./seen-from.ts";
+import type { Direction } from "./seen-from.ts";
 import { TouchPad } from "./TouchPad.tsx";
 import { useFurniture } from "./use-furniture.ts";
 import type { ViewMode } from "./view-mode.ts";
@@ -21,12 +23,14 @@ type StageProps = {
   units: Units;
   sun: SunSettings | null;
   furnished: boolean;
-  onLeaveWalk: () => void;
+  seenFrom?: Direction;
+  onLeaveWalk?: () => void;
 };
 
 const SMALLEST_STAGE = 4;
 
-export function Stage({ plan, mode, units, sun, furnished, onLeaveWalk }: StageProps): ReactNode {
+export function Stage(props: StageProps): ReactNode {
+  const { plan, mode, units, sun, furnished, seenFrom = FROM_ABOVE, onLeaveWalk } = props;
   const size = Math.max(plan.width, plan.depth, SMALLEST_STAGE);
   const walking = mode === "walk";
   const held = useRef(new Set<WalkAction>());
@@ -54,7 +58,8 @@ export function Stage({ plan, mode, units, sun, furnished, onLeaveWalk }: StageP
           held={held}
           entry={entry}
           labels={labels}
-          onLeaveWalk={onLeaveWalk}
+          seenFrom={seenFrom}
+          onLeaveWalk={() => onLeaveWalk?.()}
         />
       </Canvas>
       {walking ? <TouchPad held={held} entry={entry} /> : <RoomLabels ref={labels} rooms={plan.rooms} units={units} />}

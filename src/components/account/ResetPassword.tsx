@@ -19,8 +19,8 @@ export function ResetPassword({ token }: { token: string | null }): ReactNode {
 
   if (token === null) {
     return (
-      <div className="auth-message">
-        <h1>Set a new password</h1>
+      <div className="account-message">
+        <h2>Set a new password</h2>
         <AuthProblem problem={explainErrorCode("INVALID_TOKEN")} />
         <Link href="/forgot-password">Ask for a new link</Link>
       </div>
@@ -29,8 +29,8 @@ export function ResetPassword({ token }: { token: string | null }): ReactNode {
 
   if (isDone) {
     return (
-      <div className="auth-message" role="status">
-        <h1>Password changed</h1>
+      <div className="account-message" role="status">
+        <h2>Password changed</h2>
         <p>You&apos;ve been signed out everywhere. Sign in with your new password.</p>
         <Link href="/login">Sign in</Link>
       </div>
@@ -46,13 +46,13 @@ export function ResetPassword({ token }: { token: string | null }): ReactNode {
 
   return (
     <>
-      <h1>Set a new password</h1>
+      <h2>Set a new password</h2>
       <AuthProblem problem={problem} />
       <AccountForm onSubmit={submit}>
         <PasswordField label="New password" isNew value={password} onChange={setPassword} />
         <SubmitButton label="Change password" working={working} />
       </AccountForm>
-      <p className="auth-fine">
+      <p>
         <Link href="/forgot-password">Ask for a new link</Link>
       </p>
     </>

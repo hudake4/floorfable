@@ -3,10 +3,23 @@
 export type Group = "seating" | "tables" | "beds" | "storage" | "kitchen-bath" | "outdoor" | "decor";
 
 /** The same list as ROOM_KINDS in the app's `src/lib/plan/schema.ts`. A test in the app keeps the two in step. */
-export const ROOMS = ["living", "dining", "kitchen", "bedroom", "bathroom", "hallway", "closet", "laundry", "office", "garage", "outdoor", "other"] as const;
+export const ROOMS = [
+  "living",
+  "dining",
+  "kitchen",
+  "bedroom",
+  "bathroom",
+  "hallway",
+  "closet",
+  "laundry",
+  "office",
+  "garage",
+  "outdoor",
+  "other",
+] as const;
 export type Room = (typeof ROOMS)[number];
 
-export interface Category {
+export type Category = {
   slug: string;
   label: string;
   group: Group;
@@ -14,22 +27,22 @@ export interface Category {
   rooms: readonly Room[];
   /** Other words shoppers use for it. */
   synonyms: readonly string[];
-}
+};
 
 /**
  * Width runs left to right seen from the front, depth runs front to back, height is overall.
  * For things you lie on (beds, mattresses, chaises) that makes the width the narrow side and the
  * head-to-foot length the depth.
  */
-export interface Dimensions {
+export type Dimensions = {
   widthCm: number | null;
   depthCm: number | null;
   heightCm: number | null;
-}
+};
 
 export type DimensionSource = "structured" | "option" | "description" | "page";
 
-export interface RawVariant {
+export type RawVariant = {
   externalId?: string | null;
   title: string | null;
   sku?: string | null;
@@ -40,10 +53,10 @@ export interface RawVariant {
   currency?: string | null;
   available?: boolean | null;
   dimensions?: Dimensions | null;
-}
+};
 
 /** What an adapter found for one product, before it is cleaned up. */
-export interface RawProduct {
+export type RawProduct = {
   externalId: string;
   url: string;
   title: string;
@@ -61,9 +74,9 @@ export interface RawProduct {
   dimensions?: Dimensions | null;
   /** The adapter read the product's own page, so what it didn't find there isn't there. */
   fromPage?: boolean;
-}
+};
 
-export interface VariantRecord {
+export type VariantRecord = {
   id: string;
   externalId: string;
   title: string | null;
@@ -75,10 +88,10 @@ export interface VariantRecord {
   dimensions: Dimensions;
   heightNominal: boolean;
   dimensionsSource: DimensionSource | null;
-}
+};
 
 /** A scraped candidate, ready to be staged. */
-export interface ProductRecord {
+export type ProductRecord = {
   id: string;
   source: string;
   externalId: string;
@@ -91,16 +104,16 @@ export interface ProductRecord {
   fromPage: boolean;
   images: string[];
   variants: VariantRecord[];
-}
+};
 
-export interface PublishedImage {
+export type PublishedImage = {
   key: string;
   thumbnailKey: string;
   widthPx: number;
   heightPx: number;
-}
+};
 
-export interface PublishedVariant {
+export type PublishedVariant = {
   id: string;
   title: string | null;
   sku: string | null;
@@ -114,10 +127,10 @@ export interface PublishedVariant {
   heightNominal: boolean;
   /** False once the store stops offering it. Kept so saved homes that use it still open. */
   active: boolean;
-}
+};
 
 /** The version of a product that passed the publication gate. */
-export interface PublishedProduct {
+export type PublishedProduct = {
   url: string;
   title: string;
   brand: string | null;
@@ -125,7 +138,7 @@ export interface PublishedProduct {
   category: string;
   images: PublishedImage[];
   variants: PublishedVariant[];
-}
+};
 
 export const noDimensions = (): Dimensions => ({ widthCm: null, depthCm: null, heightCm: null });
 export const hasAnyDimension = (d: Dimensions) => d.widthCm !== null || d.depthCm !== null || d.heightCm !== null;

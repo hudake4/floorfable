@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+
 import { z } from "zod";
+
 import { message } from "./types.ts";
 
 /** One store to read. The file that lists them is `sources.json`, at the root of the service. */
@@ -47,7 +49,9 @@ export function parseSources(json: unknown): Source[] {
   const sources = z.array(sourceSchema).parse(json);
   const ids = new Set<string>();
   for (const { id } of sources) {
-    if (ids.has(id)) throw new Error(`Two stores share the id "${id}". Each needs its own.`);
+    if (ids.has(id)) {
+      throw new Error(`Two stores share the id "${id}". Each needs its own.`);
+    }
     ids.add(id);
   }
   return sources;
@@ -58,12 +62,13 @@ export function loadSources(file: string): Source[] {
   try {
     json = JSON.parse(readFileSync(file, "utf8"));
   } catch (error) {
-    throw new Error(`Couldn't read the list of stores at ${file}: ${message(error)}`);
+    throw new Error(`Couldn't read the list of stores at ${file}: ${message(error)}`, { cause: error });
   }
   try {
     return parseSources(json);
   } catch (error) {
-    if (error instanceof z.ZodError) throw new Error(`${file} isn't right:\n${z.prettifyError(error)}`);
+    if (error instanceof z.ZodError)
+      throw new Error(`${file} isn't right:\n${z.prettifyError(error)}`, { cause: error });
     throw error;
   }
 }
@@ -75,23 +80,29 @@ export const isLoopback = (host: string) => LOOPBACK.has(host);
 
 function required(env: Env, name: string): string {
   const value = env[name];
-  if (!value) throw new Error(`${name} isn't set. See .env.example.`);
+  if (!value) {
+    throw new Error(`${name} isn't set. See .env.example.`);
+  }
   return value;
 }
 
 function number(env: Env, name: string, fallback: number, min: number, max = Infinity): number {
   const raw = env[name];
-  if (raw === undefined || raw === "") return fallback;
+  if (raw === undefined || raw === "") {
+    return fallback;
+  }
   const value = Number(raw);
   if (!Number.isFinite(value) || value < min || value > max) {
-    throw new Error(`${name} must be a number of at least ${min}${max === Infinity ? "" : ` and at most ${max}`}, not "${raw}".`);
+    throw new Error(
+      `${name} must be a number of at least ${min}${max === Infinity ? "" : ` and at most ${max}`}, not "${raw}".`,
+    );
   }
   return value;
 }
 
 export const loadDatabaseUrl = (env: Env = process.env) => required(env, "DATABASE_URL");
 
-export interface ApiConfig {
+export type ApiConfig = {
   databaseUrl: string;
   host: string;
   port: number;
@@ -102,13 +113,15 @@ export interface ApiConfig {
   cacheTtlMs: number;
   /** With no successful run in this long, ingestion counts as stale. */
   staleAfterMs: number;
-}
+};
 
 export function loadApiConfig(env: Env = process.env): ApiConfig {
   const host = env.CATALOG_HOST || "127.0.0.1";
   const token = env.CATALOG_API_TOKEN || null;
   if (!isLoopback(host) && !token) {
-    throw new Error(`CATALOG_HOST is ${host}, which other computers can reach. Set CATALOG_API_TOKEN so that only our own app can ask for data.`);
+    throw new Error(
+      `CATALOG_HOST is ${host}, which other computers can reach. Set CATALOG_API_TOKEN so that only our own app can ask for data.`,
+    );
   }
   return {
     databaseUrl: loadDatabaseUrl(env),
@@ -121,7 +134,7 @@ export function loadApiConfig(env: Env = process.env): ApiConfig {
   };
 }
 
-export interface StorageConfig {
+export type StorageConfig = {
   endpoint: string | undefined;
   region: string;
   bucket: string;
@@ -131,9 +144,9 @@ export interface StorageConfig {
   manageBucket: boolean;
   /** Sites whose pages may load pictures into a 3D view. */
   corsOrigins: string[];
-}
+};
 
-export interface WorkerConfig {
+export type WorkerConfig = {
   databaseUrl: string;
   storage: StorageConfig;
   sourcesPath: string;
@@ -150,7 +163,7 @@ export interface WorkerConfig {
   mirrorUnconfirmed: boolean;
   rugHeightCm: number | null;
   userAgent: string;
-}
+};
 
 export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
   // Who we are to the stores. Contact details are only added if someone chose to set them.

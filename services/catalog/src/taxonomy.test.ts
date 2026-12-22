@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { CATEGORIES, categoryBySlug, classify, searchTermsFor } from "./taxonomy.ts";
 import { ROOMS } from "./types.ts";
 
@@ -113,7 +114,9 @@ describe("classify", () => {
 describe("categories", () => {
   it("has unique slugs and every one can be looked up", () => {
     expect(new Set(CATEGORIES.map((c) => c.slug)).size).toBe(CATEGORIES.length);
-    for (const c of CATEGORIES) expect(categoryBySlug(c.slug)).toBe(c);
+    for (const c of CATEGORIES) {
+      expect(categoryBySlug(c.slug)).toBe(c);
+    }
   });
 
   it("has something for every kind of room and can be found by other names", () => {

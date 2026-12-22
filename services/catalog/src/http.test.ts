@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { createFetcher, HttpError, RobotsError, type FetchLike } from "./http.ts";
+
+import { createFetcher, HttpError, RobotsError } from "./http.ts";
+import type { FetchLike } from "./http.ts";
 import { isPublicAddress, publicLookup } from "./net.ts";
 import { matchesPattern, Robots } from "./robots.ts";
 
@@ -14,8 +16,12 @@ function fakeWeb(replies: Record<string, Reply | Reply[]>) {
     calls.push({ url: url.href, at: Date.now(), headers: new Headers(init?.headers) });
     const list = queue.get(url.href);
     const reply = list && (list.length > 1 ? list.shift()! : list[0]!);
-    if (!reply) return new Response("not found", { status: 404 });
-    if (reply instanceof Error) throw reply;
+    if (!reply) {
+      return new Response("not found", { status: 404 });
+    }
+    if (reply instanceof Error) {
+      throw reply;
+    }
     return reply();
   }) satisfies FetchLike;
   return { calls, fetch: fetchImpl };
@@ -27,7 +33,10 @@ function noWaiting() {
   return { waits, sleep: async (ms: number) => void waits.push(ms) };
 }
 
-const text = (body: string, init?: ResponseInit): Reply => () => new Response(body, init);
+const text =
+  (body: string, init?: ResponseInit): Reply =>
+  () =>
+    new Response(body, init);
 const base = { userAgent: "FloorfableCatalogBot/0.1", delayMs: 1000 };
 const quick = { userAgent: "FloorfableCatalogBot/0.1", delayMs: 40 };
 /** Timers are coarse on some systems, so only check that callers are clearly held apart. */
@@ -53,7 +62,10 @@ Disallow: /private$
   });
 
   it("follows the general group, wildcards and the longest match", () => {
-    const general = Robots.parse("User-agent: *\nDisallow: /cart\nDisallow: /collections/*+*\nAllow: /cart/public\nCrawl-delay: 2", "SomeoneElse");
+    const general = Robots.parse(
+      "User-agent: *\nDisallow: /cart\nDisallow: /collections/*+*\nAllow: /cart/public\nCrawl-delay: 2",
+      "SomeoneElse",
+    );
     expect(general.allows("/cart")).toBe(false);
     expect(general.allows("/cart/public")).toBe(true);
     expect(general.allows("/collections/sofas+red")).toBe(false);
@@ -74,14 +86,21 @@ Disallow: /private$
 
 describe("createFetcher", () => {
   it("says who it is", async () => {
-    const web = fakeWeb({ "https://shop.test/robots.txt": text("User-agent: *\nAllow: /"), "https://shop.test/a": text("hi") });
+    const web = fakeWeb({
+      "https://shop.test/robots.txt": text("User-agent: *\nAllow: /"),
+      "https://shop.test/a": text("hi"),
+    });
     const http = createFetcher({ ...base, ...web, ...noWaiting() });
     expect((await http.get("https://shop.test/a")).text).toBe("hi");
     expect(web.calls.every((c) => c.headers.get("user-agent") === "FloorfableCatalogBot/0.1")).toBe(true);
   });
 
   it("waits between requests to the same site but not between sites", async () => {
-    const web = fakeWeb({ "https://a.test/1": text("1"), "https://a.test/2": text("2"), "https://b.test/1": text("3") });
+    const web = fakeWeb({
+      "https://a.test/1": text("1"),
+      "https://a.test/2": text("2"),
+      "https://b.test/1": text("3"),
+    });
     const http = createFetcher({ ...quick, fetch: web.fetch });
     await http.get("https://a.test/1");
     await http.get("https://a.test/2");
@@ -96,7 +115,7 @@ describe("createFetcher", () => {
   it("keeps simultaneous callers in line", async () => {
     const web = fakeWeb({});
     const http = createFetcher({ ...quick, fetch: web.fetch });
-    await Promise.all([1, 2, 3].map((n) => http.get(`https://a.test/${n}`)));
+    await Promise.all([1, 2, 3].map(async (n) => http.get(`https://a.test/${n}`)));
     const times = web.calls.filter((c) => !c.url.endsWith("robots.txt")).map((c) => c.at);
     expect(times[1]! - times[0]!).toBeGreaterThanOrEqual(quick.delayMs / 2);
     expect(times[2]! - times[1]!).toBeGreaterThanOrEqual(quick.delayMs / 2);
@@ -131,11 +150,15 @@ describe("createFetcher", () => {
     expect((await createFetcher({ ...base, ...missing, ...noWaiting() }).get("https://a.test/x")).text).toBe("ok");
 
     const broken = fakeWeb({ "https://a.test/robots.txt": text("", { status: 503 }) });
-    await expect(createFetcher({ ...base, ...broken, ...noWaiting(), retries: 1 }).get("https://a.test/x")).rejects.toBeInstanceOf(RobotsError);
+    await expect(
+      createFetcher({ ...base, ...broken, ...noWaiting(), retries: 1 }).get("https://a.test/x"),
+    ).rejects.toBeInstanceOf(RobotsError);
   });
 
   it("tries again after a busy answer and honours Retry-After", async () => {
-    const web = fakeWeb({ "https://a.test/x": [text("busy", { status: 429, headers: { "retry-after": "7" } }), text("ok")] });
+    const web = fakeWeb({
+      "https://a.test/x": [text("busy", { status: 429, headers: { "retry-after": "7" } }), text("ok")],
+    });
     const waiting = noWaiting();
     const http = createFetcher({ ...base, ...web, ...waiting });
     expect((await http.get("https://a.test/x")).text).toBe("ok");
@@ -185,14 +208,39 @@ describe("createFetcher", () => {
 
 describe("addresses the service won't call", () => {
   it("knows the open internet from everything else", () => {
-    for (const ip of ["127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "::ffff:127.0.0.1", "64:ff9b::a00:1", "2002:7f00:1::", "nonsense"]) {
+    for (const ip of [
+      "127.0.0.1",
+      "10.1.2.3",
+      "172.16.0.1",
+      "192.168.1.1",
+      "169.254.169.254",
+      "100.64.0.1",
+      "0.0.0.0",
+      "::1",
+      "fd00::1",
+      "fe80::1",
+      "::ffff:127.0.0.1",
+      "64:ff9b::a00:1",
+      "2002:7f00:1::",
+      "nonsense",
+    ]) {
       expect(isPublicAddress(ip), ip).toBe(false);
     }
-    for (const ip of ["8.8.8.8", "172.15.0.1", "2606:4700:4700::1111"]) expect(isPublicAddress(ip), ip).toBe(true);
+    for (const ip of ["8.8.8.8", "172.15.0.1", "2606:4700:4700::1111"]) {
+      expect(isPublicAddress(ip), ip).toBe(true);
+    }
   });
 
   it("refuses private addresses however they are written, without a request", async () => {
-    for (const url of ["http://127.0.0.1/", "http://169.254.169.254/latest/meta-data", "http://2130706433/", "http://0x7f.1/", "http://[::1]/", "http://localhost:4100/", "http://db.internal/"]) {
+    for (const url of [
+      "http://127.0.0.1/",
+      "http://169.254.169.254/latest/meta-data",
+      "http://2130706433/",
+      "http://0x7f.1/",
+      "http://[::1]/",
+      "http://localhost:4100/",
+      "http://db.internal/",
+    ]) {
       const web = fakeWeb({});
       await expect(createFetcher({ ...base, ...web, ...noWaiting() }).get(url), url).rejects.toBeInstanceOf(HttpError);
       expect(web.calls).toEqual([]);
@@ -200,8 +248,15 @@ describe("addresses the service won't call", () => {
   });
 
   it("refuses names that lead to a private address, even among public ones", async () => {
-    const ask = (addresses: string[]) =>
-      new Promise((resolve) => publicLookup((_, __, done) => done(null, addresses.map((address) => ({ address, family: 4 }))))("shop.test", {}, (error, address) => resolve(error?.message ?? address)));
+    const ask = async (addresses: string[]) =>
+      new Promise((resolve) =>
+        publicLookup((_, __, done) =>
+          done(
+            null,
+            addresses.map((address) => ({ address, family: 4 })),
+          ),
+        )("shop.test", {}, (error, address) => resolve(error?.message ?? address)),
+      );
     expect(await ask(["8.8.8.8"])).toBe("8.8.8.8");
     expect(await ask(["10.0.0.5"])).toMatch(/isn't on the public internet/);
     expect(await ask(["8.8.8.8", "169.254.169.254"])).toMatch(/isn't on the public internet/);
@@ -215,7 +270,10 @@ describe("addresses the service won't call", () => {
 });
 
 describe("redirects", () => {
-  const to = (location: string, status = 302): Reply => () => new Response(null, { status, headers: { location } });
+  const to =
+    (location: string, status = 302): Reply =>
+    () =>
+      new Response(null, { status, headers: { location } });
   const get = (replies: Parameters<typeof fakeWeb>[0], url = "https://a.test/x") => {
     const web = fakeWeb(replies);
     return { web, answer: createFetcher({ ...base, ...web, ...noWaiting() }).get(url) };
@@ -233,14 +291,21 @@ describe("redirects", () => {
 
     const metadata = get({ "https://a.test/x": to("https://169.254.169.254/latest") });
     await expect(metadata.answer).rejects.toThrow(/public internet/);
-    await expect(get({ "https://a.test/robots.txt": text("User-agent: *\nDisallow: /secret"), "https://a.test/x": to("/secret") }).answer).rejects.toBeInstanceOf(RobotsError);
+    await expect(
+      get({ "https://a.test/robots.txt": text("User-agent: *\nDisallow: /secret"), "https://a.test/x": to("/secret") })
+        .answer,
+    ).rejects.toBeInstanceOf(RobotsError);
     await expect(get({ "https://a.test/x": to("/x") }).answer).rejects.toThrow(/redirects more than/);
     await expect(get({ "https://a.test/x": to("http://a.test/y") }).answer).rejects.toThrow(/unencrypted/);
     await expect(get({ "https://a.test/x": to("file:///etc/passwd") }).answer).rejects.toThrow();
   });
 
   it("lets a picture live on another public host, but not a private one", async () => {
-    const web = fakeWeb({ "https://a.test/p.jpg": to("https://cdn.test/p.jpg"), "https://cdn.test/p.jpg": text("jpeg"), "https://a.test/bad.jpg": to("https://10.0.0.1/p.jpg") });
+    const web = fakeWeb({
+      "https://a.test/p.jpg": to("https://cdn.test/p.jpg"),
+      "https://cdn.test/p.jpg": text("jpeg"),
+      "https://a.test/bad.jpg": to("https://10.0.0.1/p.jpg"),
+    });
     const http = createFetcher({ ...base, ...web, ...noWaiting() });
     expect((await http.download("https://a.test/p.jpg", { maxBytes: 100 })).bytes.toString()).toBe("jpeg");
     await expect(http.download("https://a.test/bad.jpg", { maxBytes: 100 })).rejects.toThrow(/public internet/);
@@ -250,9 +315,12 @@ describe("redirects", () => {
 describe("size limit", () => {
   it("stops reading a body that never said how big it is", async () => {
     let sent = 0;
-    const endless = () => new Response(new ReadableStream({ pull: (c) => void c.enqueue(new Uint8Array(1000).fill((sent += 1000) % 7)) }));
+    const endless = () =>
+      new Response(new ReadableStream({ pull: (c) => c.enqueue(new Uint8Array(1000).fill((sent += 1000) % 7)) }));
     const web = fakeWeb({ "https://a.test/x": endless });
-    await expect(createFetcher({ ...base, ...web, ...noWaiting(), maxBytes: 10_000 }).get("https://a.test/x")).rejects.toThrow(/bigger than 10000/);
+    await expect(
+      createFetcher({ ...base, ...web, ...noWaiting(), maxBytes: 10_000 }).get("https://a.test/x"),
+    ).rejects.toThrow(/bigger than 10000/);
     expect(sent).toBeLessThan(20_000);
   });
 });
@@ -261,7 +329,9 @@ describe("stopping", () => {
   it("cuts a long wait short", async () => {
     const controller = new AbortController();
     const web = fakeWeb({ "https://a.test/x": text("busy", { status: 429, headers: { "retry-after": "60" } }) });
-    const answer = createFetcher({ ...base, delayMs: 0, fetch: web.fetch, signal: controller.signal }).get("https://a.test/x");
+    const answer = createFetcher({ ...base, delayMs: 0, fetch: web.fetch, signal: controller.signal }).get(
+      "https://a.test/x",
+    );
     setTimeout(() => controller.abort(), 50);
     const started = Date.now();
     await expect(answer).rejects.toThrow();
@@ -288,7 +358,9 @@ describe("robots.txt patterns", () => {
   it("stays out when robots.txt itself is refused", async () => {
     for (const status of [401, 403]) {
       const web = fakeWeb({ "https://a.test/robots.txt": text("no", { status }), "https://a.test/x": text("ok") });
-      await expect(createFetcher({ ...base, ...web, ...noWaiting() }).get("https://a.test/x")).rejects.toMatchObject({ forbidden: true });
+      await expect(createFetcher({ ...base, ...web, ...noWaiting() }).get("https://a.test/x")).rejects.toMatchObject({
+        forbidden: true,
+      });
     }
   });
 });
@@ -298,7 +370,9 @@ describe("Robots group choice", () => {
     const parse = (text: string) => Robots.parse(text, "FloorfableCatalogBot");
     expect(parse("User-agent: FloorfableCatalogBot/1.0\nDisallow: /").allows("/x")).toBe(false);
     expect(parse("User-agent: floorfable\nDisallow: /").allows("/x")).toBe(false);
-    expect(parse("User-agent: floorfable\nDisallow: /\n\nUser-agent: floorfablecatalogbot\nAllow: /").allows("/x")).toBe(true);
+    expect(
+      parse("User-agent: floorfable\nDisallow: /\n\nUser-agent: floorfablecatalogbot\nAllow: /").allows("/x"),
+    ).toBe(true);
   });
 
   it("only takes a group for a name that is exactly ours, not one that happens to be part of it", () => {

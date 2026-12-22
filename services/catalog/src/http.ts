@@ -1,5 +1,8 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { fetch as undiciFetch, type Dispatcher } from "undici";
+
+import { fetch as undiciFetch } from "undici";
+import type { Dispatcher } from "undici";
+
 import { assertPublicUrl, BlockedAddressError, publicOnlyAgent, sameSite } from "./net.ts";
 import { Robots } from "./robots.ts";
 import { message } from "./types.ts";
@@ -10,27 +13,27 @@ import { message } from "./types.ts";
  * including each step of a redirect, has to be on the public internet, and no answer may be bigger than agreed.
  */
 
-export interface HttpResponse {
+export type HttpResponse = {
   status: number;
   ok: boolean;
   text: string;
   url: string;
-}
+};
 
-export interface BinaryResponse {
+export type BinaryResponse = {
   status: number;
   ok: boolean;
   bytes: Buffer;
   url: string;
-}
+};
 
-export interface HttpClient {
+export type HttpClient = {
   /** Reads a page of a store. Redirects may not leave the store. */
   get(url: string, options?: { accept?: string }): Promise<HttpResponse>;
   /** Downloads a file, which may be on another host, such as a store's image server. */
   download(url: string, options: { accept?: string; maxBytes: number }): Promise<BinaryResponse>;
   close(): Promise<void>;
-}
+};
 
 export class HttpError extends Error {
   readonly status: number | undefined;
@@ -57,7 +60,7 @@ export class RobotsError extends Error {
 type FetchInit = { headers: Record<string, string>; signal: AbortSignal; redirect: "manual"; dispatcher?: Dispatcher };
 export type FetchLike = (url: URL, init: FetchInit) => Promise<Response>;
 
-export interface FetcherOptions {
+export type FetcherOptions = {
   userAgent: string;
   /** Least time between two requests to the same site. */
   delayMs: number;
@@ -69,7 +72,7 @@ export interface FetcherOptions {
   fetch?: FetchLike;
   sleep?: (ms: number, signal?: AbortSignal) => Promise<unknown>;
   now?: () => number;
-}
+};
 
 const RETRY_STATUSES = new Set([429, 500, 502, 503, 504]);
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
@@ -85,13 +88,17 @@ async function readCapped(response: Response, maxBytes: number, url: URL): Promi
     await response.body?.cancel();
     throw tooBig();
   }
-  if (!response.body) return Buffer.alloc(0);
+  if (!response.body) {
+    return Buffer.alloc(0);
+  }
   const chunks: Uint8Array[] = [];
   let size = 0;
   // Leaving the loop early cancels the download.
   for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
     size += chunk.byteLength;
-    if (size > maxBytes) throw tooBig();
+    if (size > maxBytes) {
+      throw tooBig();
+    }
     chunks.push(chunk);
   }
   return Buffer.concat(chunks);
@@ -101,7 +108,7 @@ export function createFetcher(options: FetcherOptions): HttpClient {
   const { userAgent, delayMs, timeoutMs = 30_000, retries = 3, maxBytes = 20 * 1024 * 1024, signal } = options;
   const agent = options.fetch ? undefined : publicOnlyAgent();
   const doFetch = options.fetch ?? (undiciFetch as unknown as FetchLike);
-  const sleep = options.sleep ?? ((ms: number, stop?: AbortSignal) => delay(ms, undefined, { signal: stop }));
+  const sleep = options.sleep ?? (async (ms: number, stop?: AbortSignal) => delay(ms, undefined, { signal: stop }));
   const now = options.now ?? Date.now;
   const product = userAgent.split(/[/\s]/)[0] ?? userAgent;
 
@@ -115,7 +122,9 @@ export function createFetcher(options: FetcherOptions): HttpClient {
     const start = Math.max(now(), nextSlot.get(host) ?? 0);
     nextSlot.set(host, start + gap);
     const wait = start - now();
-    if (wait > 0) await sleep(wait, signal);
+    if (wait > 0) {
+      await sleep(wait, signal);
+    }
   }
 
   function retryAfter(response: Response, attempt: number): number {
@@ -123,20 +132,25 @@ export function createFetcher(options: FetcherOptions): HttpClient {
     if (header) {
       const seconds = Number(header);
       const ms = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(header) - now();
-      if (Number.isFinite(ms) && ms > 0) return Math.min(ms, MAX_RETRY_WAIT_MS);
+      if (Number.isFinite(ms) && ms > 0) {
+        return Math.min(ms, MAX_RETRY_WAIT_MS);
+      }
     }
     return Math.min(1000 * 2 ** attempt, MAX_RETRY_WAIT_MS);
   }
 
-  interface Ask {
+  type Ask = {
     accept: string | undefined;
     maxBytes: number;
     /** Decides whether an address may be asked. Runs again for each step of a redirect. */
     check: (url: URL) => Promise<void> | void;
-  }
+  };
 
   /** One request, tried again when the store is busy or unreachable. Redirects come back as they are. */
-  async function request(url: URL, { accept, maxBytes: most }: Ask): Promise<{ status: number; bytes: Buffer; location: string | null }> {
+  async function request(
+    url: URL,
+    { accept, maxBytes: most }: Ask,
+  ): Promise<{ status: number; bytes: Buffer; location: string | null }> {
     let lastError: unknown;
     for (let attempt = 0; attempt <= retries; attempt++) {
       signal?.throwIfAborted();
@@ -152,7 +166,9 @@ export function createFetcher(options: FetcherOptions): HttpClient {
         if (RETRY_STATUSES.has(response.status)) {
           lastError = new HttpError(`${url.host} answered ${response.status}`, response.status);
           await response.body?.cancel();
-          if (attempt < retries) await sleep(retryAfter(response, attempt), signal);
+          if (attempt < retries) {
+            await sleep(retryAfter(response, attempt), signal);
+          }
           continue;
         }
         const location = REDIRECTS.has(response.status) ? response.headers.get("location") : null;
@@ -162,15 +178,25 @@ export function createFetcher(options: FetcherOptions): HttpClient {
         }
         return { status: response.status, bytes: await readCapped(response, most, url), location: null };
       } catch (error) {
-        if (signal?.aborted) throw error;
-        if (error instanceof HttpError) throw error;
+        if (signal?.aborted) {
+          throw error;
+        }
+        if (error instanceof HttpError) {
+          throw error;
+        }
         const cause = error instanceof Error ? error.cause : undefined;
-        if (cause instanceof BlockedAddressError) throw new HttpError(cause.message);
+        if (cause instanceof BlockedAddressError) {
+          throw new HttpError(cause.message);
+        }
         lastError = error;
-        if (attempt < retries) await sleep(Math.min(1000 * 2 ** attempt, MAX_RETRY_WAIT_MS), signal);
+        if (attempt < retries) {
+          await sleep(Math.min(1000 * 2 ** attempt, MAX_RETRY_WAIT_MS), signal);
+        }
       }
     }
-    if (lastError instanceof HttpError) throw lastError;
+    if (lastError instanceof HttpError) {
+      throw lastError;
+    }
     const cause = lastError instanceof Error && lastError.cause ? ` (${message(lastError.cause)})` : "";
     throw new HttpError(`Couldn't reach ${url.host}: ${message(lastError)}${cause}`);
   }
@@ -178,7 +204,9 @@ export function createFetcher(options: FetcherOptions): HttpClient {
   async function follow(start: URL, ask: Ask): Promise<{ status: number; bytes: Buffer; url: string }> {
     let url = start;
     for (let step = 0; step <= MAX_REDIRECTS; step++) {
-      if (url.protocol !== "https:" && url.protocol !== "http:") throw new HttpError(`Not a web address: ${url}`);
+      if (url.protocol !== "https:" && url.protocol !== "http:") {
+        throw new HttpError(`Not a web address: ${url}`);
+      }
       try {
         assertPublicUrl(url);
       } catch (error) {
@@ -186,33 +214,56 @@ export function createFetcher(options: FetcherOptions): HttpClient {
       }
       await ask.check(url);
       const { status, bytes, location } = await request(url, ask);
-      if (location === null) return { status, bytes, url: url.href };
-      if (!URL.canParse(location, url)) throw new HttpError(`${url} redirects to something that isn't an address`, status);
+      if (location === null) {
+        return { status, bytes, url: url.href };
+      }
+      if (!URL.canParse(location, url)) {
+        throw new HttpError(`${url} redirects to something that isn't an address`, status);
+      }
       const next = new URL(location, url);
-      if (url.protocol === "https:" && next.protocol === "http:") throw new HttpError(`${url} redirects to an unencrypted page`, status);
+      if (url.protocol === "https:" && next.protocol === "http:") {
+        throw new HttpError(`${url} redirects to an unencrypted page`, status);
+      }
       url = next;
     }
     throw new HttpError(`${start} redirects more than ${MAX_REDIRECTS} times`);
   }
 
-  function rulesFor(origin: string, host: string): Promise<Robots> {
+  async function rulesFor(origin: string, host: string): Promise<Robots> {
     let known = robots.get(origin);
     if (!known) {
       known = (async () => {
         let response;
         try {
-          response = await follow(new URL("/robots.txt", origin), { accept: "text/plain", maxBytes: MAX_ROBOTS_BYTES, check: () => {} });
+          response = await follow(new URL("/robots.txt", origin), {
+            accept: "text/plain",
+            maxBytes: MAX_ROBOTS_BYTES,
+            check: () => {},
+          });
         } catch (error) {
-          if (signal?.aborted) throw error;
-          throw new RobotsError(`Couldn't read robots.txt for ${host}, so nothing was fetched: ${message(error)}`, false);
+          if (signal?.aborted) {
+            throw error;
+          }
+          throw new RobotsError(
+            `Couldn't read robots.txt for ${host}, so nothing was fetched: ${message(error)}`,
+            false,
+          );
         }
         // A server that's down means we can't know. One that won't show us its rules doesn't want us there.
-        if (response.status >= 500) throw new RobotsError(`robots.txt for ${host} answered ${response.status}, so nothing was fetched`, false);
-        if (response.status === 401 || response.status === 403) return Robots.denyAll;
+        if (response.status >= 500) {
+          throw new RobotsError(`robots.txt for ${host} answered ${response.status}, so nothing was fetched`, false);
+        }
+        if (response.status === 401 || response.status === 403) {
+          return Robots.denyAll;
+        }
         // Any other missing file means everything is allowed.
-        if (response.status < 200 || response.status >= 300) return Robots.allowAll;
+        if (response.status < 200 || response.status >= 300) {
+          return Robots.allowAll;
+        }
         const parsed = Robots.parse(response.bytes.toString("utf8"), product);
-        if (parsed.crawlDelayMs > 0) crawlDelay.set(host, parsed.crawlDelayMs);
+        if (parsed.crawlDelayMs > 0) {
+          crawlDelay.set(host, parsed.crawlDelayMs);
+        }
         return parsed;
       })();
       // A failure shouldn't stick: the next run gets to try again.
@@ -224,12 +275,16 @@ export function createFetcher(options: FetcherOptions): HttpClient {
 
   async function obeyRobots(url: URL) {
     const rules = await rulesFor(url.origin, url.host);
-    if (!rules.allows(url.pathname + url.search)) throw new RobotsError(`robots.txt asks bots not to fetch ${url.pathname}`, true);
+    if (!rules.allows(url.pathname + url.search)) {
+      throw new RobotsError(`robots.txt asks bots not to fetch ${url.pathname}`, true);
+    }
   }
 
   const isOk = (status: number) => status >= 200 && status < 300;
   const parse = (rawUrl: string) => {
-    if (!URL.canParse(rawUrl)) throw new HttpError(`Not a web address: ${rawUrl}`);
+    if (!URL.canParse(rawUrl)) {
+      throw new HttpError(`Not a web address: ${rawUrl}`);
+    }
     return new URL(rawUrl);
   };
 
@@ -237,7 +292,9 @@ export function createFetcher(options: FetcherOptions): HttpClient {
     async get(rawUrl, { accept } = {}) {
       const start = parse(rawUrl);
       const check = async (url: URL) => {
-        if (!sameSite(url.href, start.href)) throw new HttpError(`${start} redirects to another site, ${url.host}`);
+        if (!sameSite(url.href, start.href)) {
+          throw new HttpError(`${start} redirects to another site, ${url.host}`);
+        }
         await obeyRobots(url);
       };
       const { status, bytes, url } = await follow(start, { accept, maxBytes, check });

@@ -1,5 +1,6 @@
 import type { Source } from "./config.ts";
-import { transaction, type Client, type Pool } from "./database.ts";
+import { transaction } from "./database.ts";
+import type { Client, Pool } from "./database.ts";
 import { PARSER_VERSION } from "./dimensions.ts";
 import { applyGate } from "./publish.ts";
 import type { Dimensions, DimensionSource, ProductRecord } from "./types.ts";
@@ -9,12 +10,12 @@ import type { Dimensions, DimensionSource, ProductRecord } from "./types.ts";
 export type RunStatus = "running" | "success" | "partial" | "failed";
 
 /** The right to read one store, held by one worker until it expires. The token goes up each time it changes hands. */
-export interface Lease {
+export type Lease = {
   sourceId: string;
   owner: string;
   token: string;
   runId: string;
-}
+};
 
 /** Another worker has the store now. Whatever we were about to write is out of date. */
 export class LeaseLostError extends Error {
@@ -24,36 +25,36 @@ export class LeaseLostError extends Error {
   }
 }
 
-export interface RunCounts {
+export type RunCounts = {
   seen: number;
   saved: number;
   skipped: number;
   archived: number;
   sized: number;
-}
+};
 
-export interface VariantForSizing {
+export type VariantForSizing = {
   id: string;
   externalId: string;
   sku: string | null;
   title: string | null;
-}
+};
 
-export interface ProductForSizing {
+export type ProductForSizing = {
   id: string;
   url: string;
   title: string;
   description: string | null;
   category: string | null;
   variants: VariantForSizing[];
-}
+};
 
-export interface VariantSize {
+export type VariantSize = {
   id: string;
   dimensions: Dimensions;
   source: DimensionSource | null;
   heightNominal: boolean;
-}
+};
 
 /** After this many complete readings in a row that found far fewer products, the store really did shrink. */
 export const SHRINK_CONFIRMATIONS = 3;
@@ -91,7 +92,11 @@ export class IngestStore {
    * Takes the store that has waited longest, if any is due and nobody else has it. A run left "running" by a worker
    * whose lease ran out is closed here, and only here, so a live run is never mistaken for a dead one.
    */
-  async claim(owner: string, leaseMs: number, only?: { sourceId?: string; evenIfNotDue: boolean }): Promise<Lease | null> {
+  async claim(
+    owner: string,
+    leaseMs: number,
+    only?: { sourceId?: string; evenIfNotDue: boolean },
+  ): Promise<Lease | null> {
     return transaction(this.pool, async (client) => {
       const { rows } = await client.query<{ id: string; lease_token: string }>(
         `UPDATE sources SET lease_owner = $1, lease_token = lease_token + 1, lease_expires_at = now() + $2 * interval '1 ms', refresh_requested_at = NULL
@@ -104,12 +109,16 @@ export class IngestStore {
         [owner, leaseMs, only?.sourceId ?? null, only?.evenIfNotDue ?? false],
       );
       const row = rows[0];
-      if (!row) return null;
+      if (!row) {
+        return null;
+      }
       await client.query(
         "UPDATE scrape_runs SET status = 'failed', finished_at = now(), error = 'The worker stopped before this run finished.' WHERE source_id = $1 AND status = 'running'",
         [row.id],
       );
-      const run = await client.query<{ id: string }>("INSERT INTO scrape_runs (source_id) VALUES ($1) RETURNING id", [row.id]);
+      const run = await client.query<{ id: string }>("INSERT INTO scrape_runs (source_id) VALUES ($1) RETURNING id", [
+        row.id,
+      ]);
       return { sourceId: row.id, owner, token: row.lease_token, runId: run.rows[0]!.id };
     });
   }
@@ -124,16 +133,27 @@ export class IngestStore {
   }
 
   /** Runs a write only if the lease is still ours, and keeps it ours until the write is done. */
-  private leased<T>(lease: Lease, work: (client: Client) => Promise<T>): Promise<T> {
+  private async leased<T>(lease: Lease, work: (client: Client) => Promise<T>): Promise<T> {
     return transaction(this.pool, async (client) => {
-      const { rowCount } = await client.query("SELECT 1 FROM sources WHERE id = $1 AND lease_token = $2 AND lease_owner IS NOT NULL AND lease_expires_at > now() FOR UPDATE", [lease.sourceId, lease.token]);
-      if (rowCount !== 1) throw new LeaseLostError(lease.sourceId);
+      const { rowCount } = await client.query(
+        "SELECT 1 FROM sources WHERE id = $1 AND lease_token = $2 AND lease_owner IS NOT NULL AND lease_expires_at > now() FOR UPDATE",
+        [lease.sourceId, lease.token],
+      );
+      if (rowCount !== 1) {
+        throw new LeaseLostError(lease.sourceId);
+      }
       return work(client);
     });
   }
 
   /** Closes a run, gives the store back and decides when it is next due. */
-  async finish(lease: Lease, status: Exclude<RunStatus, "running">, error: string | null, counts: RunCounts, timing: { refreshMs: number; retryMs: number }) {
+  async finish(
+    lease: Lease,
+    status: Exclude<RunStatus, "running">,
+    error: string | null,
+    counts: RunCounts,
+    timing: { refreshMs: number; retryMs: number },
+  ) {
     await this.leased(lease, async (client) => {
       await client.query(
         "UPDATE scrape_runs SET finished_at = now(), status = $2, error = $3, seen = $4, saved = $5, skipped = $6, archived = $7, sized = $8 WHERE id = $1",
@@ -156,7 +176,9 @@ export class IngestStore {
   async saveProducts(lease: Lease, records: ProductRecord[]) {
     // The same product twice in one statement is an error, and stores do list things twice.
     const unique = [...new Map(records.map((r) => [r.id, r])).values()].sort((a, b) => (a.id < b.id ? -1 : 1));
-    if (unique.length === 0) return;
+    if (unique.length === 0) {
+      return;
+    }
     const ids = unique.map((r) => r.id);
 
     await this.leased(lease, async (client) => {
@@ -176,12 +198,30 @@ export class IngestStore {
       );
 
       const variants = unique.flatMap((r) =>
-        r.variants.map((v, position) => ({ ...v, ...v.dimensions, productId: r.id, position, fromPage: r.fromPage && v.dimensionsSource !== null })),
+        r.variants.map((v, position) => ({
+          ...v,
+          ...v.dimensions,
+          productId: r.id,
+          position,
+          fromPage: r.fromPage && v.dimensionsSource !== null,
+        })),
       );
       // A listing without a full size doesn't erase one found on the product's page. Reading the page again does.
-      const keep = "(product_variants.from_page AND NOT excluded.from_page AND num_nulls(excluded.width_cm, excluded.depth_cm, excluded.height_cm) > 0)";
-      const sizeColumns = ["width_cm", "depth_cm", "height_cm", "height_nominal", "dimensions_source", "from_page", "parser_version"];
-      await client.query("UPDATE product_variants SET active = false WHERE product_id = ANY($1) AND NOT id = ANY($2)", [ids, variants.map((v) => v.id)]);
+      const keep =
+        "(product_variants.from_page AND NOT excluded.from_page AND num_nulls(excluded.width_cm, excluded.depth_cm, excluded.height_cm) > 0)";
+      const sizeColumns = [
+        "width_cm",
+        "depth_cm",
+        "height_cm",
+        "height_nominal",
+        "dimensions_source",
+        "from_page",
+        "parser_version",
+      ];
+      await client.query("UPDATE product_variants SET active = false WHERE product_id = ANY($1) AND NOT id = ANY($2)", [
+        ids,
+        variants.map((v) => v.id),
+      ]);
       await client.query(
         `INSERT INTO product_variants (id, product_id, external_id, position, title, sku, price_cents, compare_at_cents, currency, in_stock,
            width_cm, depth_cm, height_cm, height_nominal, dimensions_source, from_page, parser_version)
@@ -194,16 +234,23 @@ export class IngestStore {
            ${sizeColumns.map((c) => `${c} = CASE WHEN ${keep} THEN product_variants.${c} ELSE excluded.${c} END`).join(", ")}`,
         [JSON.stringify(variants), PARSER_VERSION],
       );
-      for (const r of unique) if (r.images.length > 0) await saveImages(client, r.id, r.images);
+      for (const r of unique) {
+        if (r.images.length > 0) await saveImages(client, r.id, r.images);
+      }
       await applyGate(client, ids);
     });
   }
 
   /** Marks products as still on sale without changing anything else about them. */
   async markListed(lease: Lease, externalIds: string[]) {
-    if (externalIds.length === 0) return;
-    await this.leased(lease, (client) =>
-      client.query("UPDATE products SET last_seen_run = $3, last_seen_at = now() WHERE source_id = $1 AND external_id = ANY($2)", [lease.sourceId, externalIds, lease.runId]),
+    if (externalIds.length === 0) {
+      return;
+    }
+    await this.leased(lease, async (client) =>
+      client.query(
+        "UPDATE products SET last_seen_run = $3, last_seen_at = now() WHERE source_id = $1 AND external_id = ANY($2)",
+        [lease.sourceId, externalIds, lease.runId],
+      ),
     );
   }
 
@@ -211,7 +258,10 @@ export class IngestStore {
    * After a complete reading, archives what it didn't mention. A sudden, large drop is only believed once several
    * complete readings in a row agree on it. Returns null when it isn't believed yet.
    */
-  async archiveUnseen(lease: Lease, { minimum, share }: { minimum: number; share: number }): Promise<{ archived: number } | { held: number; of: number }> {
+  async archiveUnseen(
+    lease: Lease,
+    { minimum, share }: { minimum: number; share: number },
+  ): Promise<{ archived: number } | { held: number; of: number }> {
     return this.leased(lease, async (client) => {
       const { rows } = await client.query<{ listed: number; gone: number }>(
         `SELECT count(*)::int AS listed, (count(*) FILTER (WHERE last_seen_run <> $2))::int AS gone FROM products WHERE source_id = $1 AND state <> 'archived'`,
@@ -219,9 +269,16 @@ export class IngestStore {
       );
       const { listed, gone } = rows[0]!;
       const suspicious = gone > 0 && (gone === listed || (listed >= minimum && gone > listed * share));
-      const streak = await client.query<{ shrink_streak: number }>("UPDATE sources SET shrink_streak = CASE WHEN $2 THEN shrink_streak + 1 ELSE 0 END WHERE id = $1 RETURNING shrink_streak", [lease.sourceId, suspicious]);
-      if (suspicious && streak.rows[0]!.shrink_streak < SHRINK_CONFIRMATIONS) return { held: gone, of: listed };
-      if (suspicious) await client.query("UPDATE sources SET shrink_streak = 0 WHERE id = $1", [lease.sourceId]);
+      const streak = await client.query<{ shrink_streak: number }>(
+        "UPDATE sources SET shrink_streak = CASE WHEN $2 THEN shrink_streak + 1 ELSE 0 END WHERE id = $1 RETURNING shrink_streak",
+        [lease.sourceId, suspicious],
+      );
+      if (suspicious && streak.rows[0]!.shrink_streak < SHRINK_CONFIRMATIONS) {
+        return { held: gone, of: listed };
+      }
+      if (suspicious) {
+        await client.query("UPDATE sources SET shrink_streak = 0 WHERE id = $1", [lease.sourceId]);
+      }
       const { rowCount } = await client.query(
         "UPDATE products SET state = 'archived', staging_reasons = '{delisted}', updated_at = now() WHERE source_id = $1 AND state <> 'archived' AND last_seen_run <> $2",
         [lease.sourceId, lease.runId],
@@ -252,18 +309,31 @@ export class IngestStore {
   }
 
   /** Replaces the sizes of a product's options with what its page says now, including where it says nothing. */
-  async saveDetail(lease: Lease, productId: string, detail: { sizes: VariantSize[]; description: string | null; images: string[] } | null) {
+  async saveDetail(
+    lease: Lease,
+    productId: string,
+    detail: { sizes: VariantSize[]; description: string | null; images: string[] } | null,
+  ) {
     await this.leased(lease, async (client) => {
-      await client.query("UPDATE products SET detail_checked_at = now(), detail_parser_version = $2, description = coalesce(description, $3) WHERE id = $1", [productId, PARSER_VERSION, detail?.description ?? null]);
-      if (!detail) return;
+      await client.query(
+        "UPDATE products SET detail_checked_at = now(), detail_parser_version = $2, description = coalesce(description, $3) WHERE id = $1",
+        [productId, PARSER_VERSION, detail?.description ?? null],
+      );
+      if (!detail) {
+        return;
+      }
       for (const { id, dimensions, source, heightNominal } of detail.sizes) {
         await client.query(
           `UPDATE product_variants SET width_cm = $2, depth_cm = $3, height_cm = $4, dimensions_source = $5, height_nominal = $6, from_page = $5::text IS NOT NULL, parser_version = $7 WHERE id = $1`,
           [id, dimensions.widthCm, dimensions.depthCm, dimensions.heightCm, source, heightNominal, PARSER_VERSION],
         );
       }
-      const { rowCount } = await client.query("SELECT 1 FROM product_images WHERE product_id = $1 LIMIT 1", [productId]);
-      if (rowCount === 0) await saveImages(client, productId, detail.images);
+      const { rowCount } = await client.query("SELECT 1 FROM product_images WHERE product_id = $1 LIMIT 1", [
+        productId,
+      ]);
+      if (rowCount === 0) {
+        await saveImages(client, productId, detail.images);
+      }
       await applyGate(client, [productId]);
     });
   }
@@ -271,7 +341,10 @@ export class IngestStore {
 
 /** Lines up new pictures for mirroring and retires the ones the store no longer shows. Our copies are kept. */
 async function saveImages(client: Client, productId: string, urls: string[]) {
-  await client.query("UPDATE product_images SET active = false WHERE product_id = $1 AND NOT source_url = ANY($2)", [productId, urls]);
+  await client.query("UPDATE product_images SET active = false WHERE product_id = $1 AND NOT source_url = ANY($2)", [
+    productId,
+    urls,
+  ]);
   await client.query(
     `INSERT INTO product_images (product_id, source_url, position) SELECT $1, url, n FROM unnest($2::text[]) WITH ORDINALITY AS u(url, n)
      ON CONFLICT (product_id, source_url) DO UPDATE SET position = excluded.position, active = true`,

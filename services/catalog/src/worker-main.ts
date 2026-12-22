@@ -4,6 +4,7 @@
 //   worker-main.js --once --source x    the same for one store
 import { randomUUID } from "node:crypto";
 import { hostname } from "node:os";
+
 import { loadSources, loadWorkerConfig } from "./config.ts";
 import { assertMigrated, openPool } from "./database.ts";
 import { createFetcher } from "./http.ts";
@@ -29,11 +30,13 @@ await assertMigrated(pool);
 const store = new IngestStore(pool);
 await store.syncSources(sources, config.mirrorUnconfirmed);
 const storage = new S3Storage(config.storage);
-if (config.storage.manageBucket) await storage.prepareBucket();
+if (config.storage.manageBucket) {
+  await storage.prepareBucket();
+}
 
 const { userAgent, concurrency, leaseMs, refreshMs, retryMs, rugHeightCm } = config;
 const imageHttp = createFetcher({ userAgent, delayMs: config.imageDelayMs, signal });
-const mirrorImages = () => mirrorPending({ pool, http: imageHttp, storage, log, signal });
+const mirrorImages = async () => mirrorPending({ pool, http: imageHttp, storage, log, signal });
 const worker = new Worker({
   store,
   sources,
@@ -60,12 +63,18 @@ if (unconfirmed.length > 0) {
 if (args.includes("--once")) {
   let failed = false;
   for (const source of sources.filter((s) => s.enabled && (!only || s.id === only))) {
-    if (signal.aborted) break;
+    if (signal.aborted) {
+      break;
+    }
     const run = await worker.runNext({ sourceId: source.id, evenIfNotDue: true });
-    if (!run) log.warn(`${source.id}: another worker is reading it, so it was left alone.`);
-    if (run?.status !== "success") failed = true;
+    if (!run) {
+      log.warn(`${source.id}: another worker is reading it, so it was left alone.`);
+    }
+    if (run?.status !== "success") {
+      failed = true;
+    }
   }
-  while (!signal.aborted && (await mirrorImages()).claimed > 0);
+  while (!signal.aborted && (await mirrorImages()).claimed > 0) {}
   process.exitCode = failed ? 1 : 0;
 } else {
   log.info(`Reading ${sources.filter((s) => s.enabled).length} stores, ${concurrency} at a time.`);

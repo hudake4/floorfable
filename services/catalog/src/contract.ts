@@ -60,15 +60,34 @@ export const productSchema = z.object({
 });
 
 export const listedProductSchema = productSchema.extend({
-  price: z.object({ min: z.number(), max: z.number(), currency: z.string() }).nullable().describe("Across the options that match the filters."),
-  matchingVariantIds: z.array(z.string()).min(1).describe("The options that satisfy every size, price and stock filter by themselves."),
+  price: z
+    .object({ min: z.number(), max: z.number(), currency: z.string() })
+    .nullable()
+    .describe("Across the options that match the filters."),
+  matchingVariantIds: z
+    .array(z.string())
+    .min(1)
+    .describe("The options that satisfy every size, price and stock filter by themselves."),
 });
 
-export const productListSchema = z.object({ items: z.array(listedProductSchema), total: z.number().int(), limit: z.number().int(), offset: z.number().int() });
+export const productListSchema = z.object({
+  items: z.array(listedProductSchema),
+  total: z.number().int(),
+  limit: z.number().int(),
+  offset: z.number().int(),
+});
 export const productResponseSchema = z.object({ product: productSchema });
 
 export const categoriesSchema = z.object({
-  categories: z.array(z.object({ slug: z.string(), label: z.string(), group: z.string(), rooms: z.array(z.string()), count: z.number().int() })),
+  categories: z.array(
+    z.object({
+      slug: z.string(),
+      label: z.string(),
+      group: z.string(),
+      rooms: z.array(z.string()),
+      count: z.number().int(),
+    }),
+  ),
   groups: z.array(z.object({ slug: z.string(), label: z.string(), count: z.number().int() })),
 });
 
@@ -100,7 +119,9 @@ export const sourcesSchema = z.object({
         published: z.number().int(),
         staged: z.number().int(),
         archived: z.number().int(),
-        stagedBecause: z.record(z.string(), z.number().int()).describe("How many staged products lack each thing. One product can lack several."),
+        stagedBecause: z
+          .record(z.string(), z.number().int())
+          .describe("How many staged products lack each thing. One product can lack several."),
       }),
     }),
   ),
@@ -119,11 +140,26 @@ export type Sources = z.infer<typeof sourcesSchema>;
 // ---- What callers may ask ----
 
 const flag = z.enum(["true", "false", "1", "0"]).transform((v) => v === "true" || v === "1");
-const amount = z.string().regex(/^\d{1,9}(\.\d+)?$/, "Use a positive number").transform(Number);
-const whole = z.string().regex(/^\d{1,9}$/, "Use a whole number").transform(Number);
+const amount = z
+  .string()
+  .regex(/^\d{1,9}(\.\d+)?$/, "Use a positive number")
+  .transform(Number);
+const whole = z
+  .string()
+  .regex(/^\d{1,9}$/, "Use a whole number")
+  .transform(Number);
 const list = z
   .string()
-  .transform((v) => [...new Set(v.split(",").map((s) => s.trim()).filter(Boolean))].sort())
+  .transform((v) =>
+    [
+      ...new Set(
+        v
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean),
+      ),
+    ].sort(),
+  )
   .pipe(z.array(z.string()).min(1, "Name at least one, or leave it out").max(50));
 
 export const listQuerySchema = z
@@ -132,14 +168,22 @@ export const listQuerySchema = z
     group: list,
     room: list.describe("Room kinds, the same as in a floor plan."),
     source: list,
-    q: z.string().trim().min(1, "Say what to search for, or leave it out").max(100).describe("Words to look for. Quotes, OR and - work."),
+    q: z
+      .string()
+      .trim()
+      .min(1, "Say what to search for, or leave it out")
+      .max(100)
+      .describe("Words to look for. Quotes, OR and - work."),
     minPrice: amount,
     maxPrice: amount,
     maxWidth: amount.describe("In centimetres."),
     maxDepth: amount.describe("In centimetres."),
     maxHeight: amount.describe("In centimetres."),
     inStock: flag,
-    currency: z.string().length(3).transform((v) => v.toUpperCase()),
+    currency: z
+      .string()
+      .length(3)
+      .transform((v) => v.toUpperCase()),
     sort: z.enum(["relevance", "newest", "price_asc", "price_desc", "name"]),
     limit: whole.pipe(z.number().int().min(1).max(MAX_LIMIT)),
     offset: whole.pipe(z.number().int().max(MAX_OFFSET)),

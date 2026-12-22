@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { loneMeasure, parseDimensions, readQuantity, type Shape } from "./dimensions.ts";
+
+import { loneMeasure, parseDimensions, readQuantity } from "./dimensions.ts";
+import type { Shape } from "./dimensions.ts";
 
 const size = (text: string, unit?: "in" | "cm", shape?: Shape) => {
   const d = parseDimensions(text, unit, shape);
@@ -57,7 +59,8 @@ describe("parseDimensions", () => {
   });
 
   it("reads the real description from a store page", () => {
-    const text = 'Back Height: 30" Seat Height: 19" Seat Depth: 26" Depth: 41" Length: Select from 64", 78" or 88" DIMENSIONS PDF';
+    const text =
+      'Back Height: 30" Seat Height: 19" Seat Depth: 26" Depth: 41" Length: Select from 64", 78" or 88" DIMENSIONS PDF';
     // The length is a choice of three, the seat sizes are parts, and the back height is how tall the sofa stands.
     expect(size(text)).toEqual([null, 104.1, 76.2]);
   });
@@ -116,23 +119,37 @@ describe("parseDimensions", () => {
   it("measures a bed the same way however its size is written", () => {
     const bed: Shape = { lengthwise: true };
     const queen = [160, 215.9, 114.3];
-    for (const text of ['63"W x 85"L x 45"H', '85"L x 63"W x 45"H', 'Width: 63" Length: 85" Height: 45"', '63"W x 85"D x 45"H', "63 x 85 x 45 in", "85 x 63 x 45 in", '63" wide, 85" long and 45" tall']) {
+    for (const text of [
+      '63"W x 85"L x 45"H',
+      '85"L x 63"W x 45"H',
+      'Width: 63" Length: 85" Height: 45"',
+      '63"W x 85"D x 45"H',
+      "63 x 85 x 45 in",
+      "85 x 63 x 45 in",
+      '63" wide, 85" long and 45" tall',
+    ]) {
       expect(size(text, "in", bed), text).toEqual(queen);
     }
   });
 
   it("reads sizes written as prose", () => {
-    expect(size('The console is 70" wide, 17" deep, and 20" tall, with an 8" interior shelf height')).toEqual([177.8, 43.2, 50.8]);
+    expect(size('The console is 70" wide, 17" deep, and 20" tall, with an 8" interior shelf height')).toEqual([
+      177.8, 43.2, 50.8,
+    ]);
     expect(size('Fits a room at least 90" wide')).toBeNull();
   });
 
   it("doesn't let a loose line settle full sizes that disagree", () => {
-    expect(size('Overall 90" W x 36" D x 27" H\nOverall 96" W x 62" D x 27" H\nChaise Length 51.5"')).toEqual([null, null, 68.6]);
+    expect(size('Overall 90" W x 36" D x 27" H\nOverall 96" W x 62" D x 27" H\nChaise Length 51.5"')).toEqual([
+      null,
+      null,
+      68.6,
+    ]);
   });
 
   it("believes a thin rug and a shallow mirror, but nothing else that flat", () => {
-    expect(size('8\' x 10\' x 0.5"')).toEqual([243.8, 304.8, null]);
-    expect(size('8\' x 10\' x 0.5"', "in", { minHeightCm: 0.2 })).toEqual([243.8, 304.8, 1.3]);
+    expect(size("8' x 10' x 0.5\"")).toEqual([243.8, 304.8, null]);
+    expect(size("8' x 10' x 0.5\"", "in", { minHeightCm: 0.2 })).toEqual([243.8, 304.8, 1.3]);
     expect(size('Width: 30" Depth: 1.5" Height: 40"', "in", { minDepthCm: 0.5 })).toEqual([76.2, 3.8, 101.6]);
   });
 });

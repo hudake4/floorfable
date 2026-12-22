@@ -4,17 +4,17 @@
  * a shared cache such as Valkey can stand in for this one.
  */
 
-export interface CachedAnswer {
+export type CachedAnswer = {
   body: string;
   etag: string;
   /** When it was made, in milliseconds since 1970. */
   madeAt: number;
-}
+};
 
-export interface ResponseCache {
+export type ResponseCache = {
   get(key: string): Promise<CachedAnswer | null>;
   set(key: string, answer: CachedAnswer, ttlMs: number): Promise<void>;
-}
+};
 
 export class MemoryCache implements ResponseCache {
   private readonly entries = new Map<string, { answer: CachedAnswer; expiresAt: number }>();
@@ -28,18 +28,26 @@ export class MemoryCache implements ResponseCache {
 
   async get(key: string) {
     const entry = this.entries.get(key);
-    if (!entry) return null;
+    if (!entry) {
+      return null;
+    }
     this.entries.delete(key);
-    if (entry.expiresAt <= this.now()) return null;
+    if (entry.expiresAt <= this.now()) {
+      return null;
+    }
     // Putting it back moves it to the end, so the first entry is always the one unused for longest.
     this.entries.set(key, entry);
     return entry.answer;
   }
 
   async set(key: string, answer: CachedAnswer, ttlMs: number) {
-    if (ttlMs <= 0) return;
+    if (ttlMs <= 0) {
+      return;
+    }
     this.entries.delete(key);
     this.entries.set(key, { answer, expiresAt: this.now() + ttlMs });
-    if (this.entries.size > this.maxEntries) this.entries.delete(this.entries.keys().next().value!);
+    if (this.entries.size > this.maxEntries) {
+      this.entries.delete(this.entries.keys().next().value!);
+    }
   }
 }

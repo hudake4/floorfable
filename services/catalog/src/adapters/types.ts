@@ -3,21 +3,21 @@ import type { HttpClient } from "../http.ts";
 import type { Logger } from "../log.ts";
 import type { RawProduct } from "../types.ts";
 
-export interface AdapterContext {
+export type AdapterContext = {
   source: Source;
   http: HttpClient;
   log: Logger;
-}
+};
 
 /** What an adapter knows about its own reading once it is done. */
-export interface ScanReport {
+export type ScanReport = {
   /** Whether it saw everything the store lists. Only then may products it didn't mention be taken as gone. */
   complete: boolean;
   /** Why not, if not. */
   reason?: string;
   /** Products the store still lists but that couldn't be read this time. They are left as they are. */
   stillListed: string[];
-}
+};
 
 /** Reads every product a store offers, one at a time so they can be saved as they arrive. */
 export type Adapter = (context: AdapterContext) => AsyncGenerator<RawProduct, ScanReport>;

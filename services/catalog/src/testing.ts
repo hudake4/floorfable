@@ -15,10 +15,18 @@ export function fakeHttp(routes: Record<string, Reply>): HttpClient & { requests
     async get(url): Promise<HttpResponse> {
       requests.push(url);
       let reply = routes[url];
-      if (typeof reply === "function") reply = reply();
-      if (reply instanceof Error) throw reply;
-      if (reply === undefined) return { status: 404, ok: false, text: "not found", url };
-      if (typeof reply === "string") return { status: 200, ok: true, text: reply, url };
+      if (typeof reply === "function") {
+        reply = reply();
+      }
+      if (reply instanceof Error) {
+        throw reply;
+      }
+      if (reply === undefined) {
+        return { status: 404, ok: false, text: "not found", url };
+      }
+      if (typeof reply === "string") {
+        return { status: 200, ok: true, text: reply, url };
+      }
       return { status: reply.status, ok: reply.status < 300, text: reply.body ?? "", url };
     },
     async download() {
@@ -63,7 +71,15 @@ export function shopifyProduct(overrides: Record<string, unknown> = {}) {
 }
 
 /** A product page with schema.org markup, like the ones furniture stores publish. */
-export function productPage(options: { name?: string; price?: string; text?: string; extra?: Record<string, unknown>; breadcrumbs?: string[] } = {}): string {
+export function productPage(
+  options: {
+    name?: string;
+    price?: string;
+    text?: string;
+    extra?: Record<string, unknown>;
+    breadcrumbs?: string[];
+  } = {},
+): string {
   const { name = "Thatcher Sofa", price = "1000.00", text = "", extra = {}, breadcrumbs = ["Home", "Sofas"] } = options;
   const product = {
     "@context": "https://schema.org",
@@ -72,7 +88,9 @@ export function productPage(options: { name?: string; price?: string; text?: str
     brand: { "@type": "Brand", name: "Shop" },
     description: "A deep, comfy sofa.",
     image: ["https://cdn.test/a.jpg"],
-    offers: [{ "@type": "Offer", price, priceCurrency: "USD", availability: "https://schema.org/InStock", sku: "sku-1" }],
+    offers: [
+      { "@type": "Offer", price, priceCurrency: "USD", availability: "https://schema.org/InStock", sku: "sku-1" },
+    ],
     ...extra,
   };
   const trail = {

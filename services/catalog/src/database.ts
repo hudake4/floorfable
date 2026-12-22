@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+
 import pg from "pg";
 
 /** Connections to PostgreSQL, and the numbered SQL files that bring its tables up to date. */
@@ -28,7 +29,7 @@ export async function transaction<T>(pool: Pool, work: (client: Client) => Promi
     await client.query("COMMIT");
     return result;
   } catch (error) {
-    await client.query("ROLLBACK").catch((problem: Error) => (broken = problem));
+    await client.query("ROLLBACK").catch((error_: Error) => (broken = error_));
     throw error;
   } finally {
     client.release(broken);
@@ -39,18 +40,22 @@ const migrationFiles = () =>
   readdirSync(MIGRATIONS)
     .filter((name) => /^\d+_.+\.sql$/.test(name))
     .sort()
-    .map((name) => ({ name, version: parseInt(name, 10) }));
+    .map((name) => ({ name, version: Number.parseInt(name, 10) }));
 
 /** Runs the migrations that haven't been run. Safe to call from several processes at once. */
 export async function migrate(pool: Pool): Promise<string[]> {
   return transaction(pool, async (client) => {
     await client.query("SELECT pg_advisory_xact_lock($1)", [MIGRATION_LOCK]);
-    await client.query("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())");
+    await client.query(
+      "CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())",
+    );
     const { rows } = await client.query<{ version: number }>("SELECT version FROM schema_migrations");
     const done = new Set(rows.map((row) => row.version));
     const applied: string[] = [];
     for (const { name, version } of migrationFiles()) {
-      if (done.has(version)) continue;
+      if (done.has(version)) {
+        continue;
+      }
       await client.query(readFileSync(`${MIGRATIONS}${name}`, "utf8"));
       await client.query("INSERT INTO schema_migrations (version, name) VALUES ($1, $2)", [version, name]);
       applied.push(name);
@@ -61,8 +66,16 @@ export async function migrate(pool: Pool): Promise<string[]> {
 
 /** Stops a process from starting against tables it doesn't understand. */
 export async function assertMigrated(pool: Pool) {
-  const { rows } = await pool.query<{ exists: string | null }>("SELECT to_regclass('schema_migrations')::text AS exists");
-  const current = rows[0]?.exists ? Number((await pool.query("SELECT coalesce(max(version), 0) AS v FROM schema_migrations")).rows[0].v) : 0;
+  const { rows } = await pool.query<{ exists: string | null }>(
+    "SELECT to_regclass('schema_migrations')::text AS exists",
+  );
+  const current = rows[0]?.exists
+    ? Number((await pool.query("SELECT coalesce(max(version), 0) AS v FROM schema_migrations")).rows[0].v)
+    : 0;
   const wanted = migrationFiles().at(-1)?.version ?? 0;
-  if (current < wanted) throw new Error(`The database is at version ${current} and this service needs ${wanted}. Run "npm run migrate" first.`);
+  if (current < wanted) {
+    throw new Error(
+      `The database is at version ${current} and this service needs ${wanted}. Run "npm run migrate" first.`,
+    );
+  }
 }

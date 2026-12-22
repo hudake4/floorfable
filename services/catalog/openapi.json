@@ -115,12 +115,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "enum": [
-                "0",
-                "1",
-                "true",
-                "false"
-              ]
+              "enum": ["0", "1", "true", "false"]
             }
           },
           {
@@ -139,13 +134,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "enum": [
-                "relevance",
-                "newest",
-                "price_asc",
-                "price_desc",
-                "name"
-              ]
+              "enum": ["relevance", "newest", "price_asc", "price_desc", "name"]
             }
           },
           {
@@ -426,10 +415,7 @@
                 },
                 "status": {
                   "type": "string",
-                  "enum": [
-                    "available",
-                    "delisted"
-                  ],
+                  "enum": ["available", "delisted"],
                   "description": "Delisted products are only ever returned by id."
                 },
                 "url": {
@@ -441,10 +427,7 @@
                   "minLength": 1
                 },
                 "brand": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "description": {
                   "type": "string",
@@ -469,12 +452,7 @@
                       }
                     }
                   },
-                  "required": [
-                    "slug",
-                    "label",
-                    "group",
-                    "rooms"
-                  ],
+                  "required": ["slug", "label", "group", "rooms"],
                   "additionalProperties": false
                 },
                 "images": {
@@ -503,12 +481,7 @@
                         "maximum": 9007199254740991
                       }
                     },
-                    "required": [
-                      "url",
-                      "thumbnailUrl",
-                      "widthPx",
-                      "heightPx"
-                    ],
+                    "required": ["url", "thumbnailUrl", "widthPx", "heightPx"],
                     "additionalProperties": false
                   }
                 },
@@ -523,16 +496,10 @@
                       },
                       "title": {
                         "description": "What sets this option apart. Null when there is only one.",
-                        "type": [
-                          "string",
-                          "null"
-                        ]
+                        "type": ["string", "null"]
                       },
                       "sku": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
+                        "type": ["string", "null"]
                       },
                       "price": {
                         "anyOf": [
@@ -592,12 +559,7 @@
                             "description": "True when a flat item's thickness wasn't stated and a stand-in was used."
                           }
                         },
-                        "required": [
-                          "widthCm",
-                          "depthCm",
-                          "heightCm",
-                          "heightIsNominal"
-                        ],
+                        "required": ["widthCm", "depthCm", "heightCm", "heightIsNominal"],
                         "additionalProperties": false
                       },
                       "sceneSize": {
@@ -619,11 +581,7 @@
                             "description": "Depth in metres. The front faces +z."
                           }
                         },
-                        "required": [
-                          "x",
-                          "y",
-                          "z"
-                        ],
+                        "required": ["x", "y", "z"],
                         "additionalProperties": false
                       }
                     },
@@ -667,11 +625,7 @@
                           "type": "string"
                         }
                       },
-                      "required": [
-                        "min",
-                        "max",
-                        "currency"
-                      ],
+                      "required": ["min", "max", "currency"],
                       "additionalProperties": false
                     },
                     {
@@ -724,12 +678,7 @@
             "maximum": 9007199254740991
           }
         },
-        "required": [
-          "items",
-          "total",
-          "limit",
-          "offset"
-        ],
+        "required": ["items", "total", "limit", "offset"],
         "additionalProperties": false
       },
       "ProductResponse": {
@@ -746,10 +695,7 @@
               },
               "status": {
                 "type": "string",
-                "enum": [
-                  "available",
-                  "delisted"
-                ],
+                "enum": ["available", "delisted"],
                 "description": "Delisted products are only ever returned by id."
               },
               "url": {
@@ -761,10 +707,7 @@
                 "minLength": 1
               },
               "brand": {
-                "type": [
-                  "string",
-                  "null"
-                ]
+                "type": ["string", "null"]
               },
               "description": {
                 "type": "string",
@@ -789,12 +732,7 @@
                     }
                   }
                 },
-                "required": [
-                  "slug",
-                  "label",
-                  "group",
-                  "rooms"
-                ],
+                "required": ["slug", "label", "group", "rooms"],
                 "additionalProperties": false
               },
               "images": {
@@ -823,12 +761,7 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": [
-                    "url",
-                    "thumbnailUrl",
-                    "widthPx",
-                    "heightPx"
-                  ],
+                  "required": ["url", "thumbnailUrl", "widthPx", "heightPx"],
                   "additionalProperties": false
                 }
               },
@@ -843,16 +776,10 @@
                     },
                     "title": {
                       "description": "What sets this option apart. Null when there is only one.",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
+                      "type": ["string", "null"]
                     },
                     "sku": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
+                      "type": ["string", "null"]
                     },
                     "price": {
                       "anyOf": [
@@ -912,12 +839,7 @@
                           "description": "True when a flat item's thickness wasn't stated and a stand-in was used."
                         }
                       },
-                      "required": [
-                        "widthCm",
-                        "depthCm",
-                        "heightCm",
-                        "heightIsNominal"
-                      ],
+                      "required": ["widthCm", "depthCm", "heightCm", "heightIsNominal"],
                       "additionalProperties": false
                     },
                     "sceneSize": {
@@ -939,11 +861,7 @@
                           "description": "Depth in metres. The front faces +z."
                         }
                       },
-                      "required": [
-                        "x",
-                        "y",
-                        "z"
-                      ],
+                      "required": ["x", "y", "z"],
                       "additionalProperties": false
                     }
                   },
@@ -990,9 +908,7 @@
             "additionalProperties": false
           }
         },
-        "required": [
-          "product"
-        ],
+        "required": ["product"],
         "additionalProperties": false
       },
       "Categories": {
@@ -1024,13 +940,7 @@
                   "maximum": 9007199254740991
                 }
               },
-              "required": [
-                "slug",
-                "label",
-                "group",
-                "rooms",
-                "count"
-              ],
+              "required": ["slug", "label", "group", "rooms", "count"],
               "additionalProperties": false
             }
           },
@@ -1051,19 +961,12 @@
                   "maximum": 9007199254740991
                 }
               },
-              "required": [
-                "slug",
-                "label",
-                "count"
-              ],
+              "required": ["slug", "label", "count"],
               "additionalProperties": false
             }
           }
         },
-        "required": [
-          "categories",
-          "groups"
-        ],
+        "required": ["categories", "groups"],
         "additionalProperties": false
       },
       "Sources": {
@@ -1140,12 +1043,7 @@
                         },
                         "status": {
                           "type": "string",
-                          "enum": [
-                            "running",
-                            "success",
-                            "partial",
-                            "failed"
-                          ]
+                          "enum": ["running", "success", "partial", "failed"]
                         },
                         "seen": {
                           "type": "integer",
@@ -1173,10 +1071,7 @@
                           "maximum": 9007199254740991
                         },
                         "error": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
+                          "type": ["string", "null"]
                         }
                       },
                       "required": [
@@ -1228,12 +1123,7 @@
                       "description": "How many staged products lack each thing. One product can lack several."
                     }
                   },
-                  "required": [
-                    "published",
-                    "staged",
-                    "archived",
-                    "stagedBecause"
-                  ],
+                  "required": ["published", "staged", "archived", "stagedBecause"],
                   "additionalProperties": false
                 }
               },
@@ -1253,9 +1143,7 @@
             }
           }
         },
-        "required": [
-          "sources"
-        ],
+        "required": ["sources"],
         "additionalProperties": false
       },
       "Refresh": {
@@ -1268,9 +1156,7 @@
             }
           }
         },
-        "required": [
-          "queued"
-        ],
+        "required": ["queued"],
         "additionalProperties": false
       },
       "Error": {
@@ -1280,9 +1166,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "error"
-        ],
+        "required": ["error"],
         "additionalProperties": false
       }
     }

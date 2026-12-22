@@ -1,4 +1,5 @@
-import { hasChildren, isTag, isText, type AnyNode, type Element } from "domhandler";
+import { hasChildren, isTag, isText } from "domhandler";
+import type { AnyNode, Element } from "domhandler";
 import { decodeHTML } from "entities";
 import { parseDocument } from "htmlparser2";
 
@@ -7,26 +8,58 @@ import { parseDocument } from "htmlparser2";
 export const decodeEntities = (text: string) => decodeHTML(text);
 
 const INVISIBLE = new Set(["script", "style", "noscript", "template", "svg", "head", "iframe", "select", "button"]);
-const BLOCK = new Set(["p", "li", "tr", "div", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "table", "section", "dd", "dt", "br", "article", "summary", "details", "main"]);
+const BLOCK = new Set([
+  "p",
+  "li",
+  "tr",
+  "div",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "ul",
+  "ol",
+  "table",
+  "section",
+  "dd",
+  "dt",
+  "br",
+  "article",
+  "summary",
+  "details",
+  "main",
+]);
 
 function textOf(nodes: AnyNode[], skip: (element: Element) => boolean = () => false): string {
   const parts: string[] = [];
   const visit = (node: AnyNode) => {
-    if (isText(node)) parts.push(node.data);
-    else if (isTag(node)) {
-      if (INVISIBLE.has(node.name) || skip(node)) return;
+    if (isText(node)) {
+      parts.push(node.data);
+    } else if (isTag(node)) {
+      if (INVISIBLE.has(node.name) || skip(node)) {
+        return;
+      }
       const block = BLOCK.has(node.name);
-      if (block) parts.push("\n");
+      if (block) {
+        parts.push("\n");
+      }
       node.children.forEach(visit);
-      if (block) parts.push("\n");
-      else if (node.name === "td" || node.name === "th") parts.push(" ");
-    } else if (hasChildren(node)) node.children.forEach(visit);
+      if (block) {
+        parts.push("\n");
+      } else if (node.name === "td" || node.name === "th") {
+        parts.push(" ");
+      }
+    } else if (hasChildren(node)) {
+      node.children.forEach(visit);
+    }
   };
   nodes.forEach(visit);
   return parts
     .join("")
-    .replace(/[^\S\n]+/g, " ")
-    .replace(/ ?\n[ \n]*/g, "\n")
+    .replaceAll(/[^\S\n]+/g, " ")
+    .replaceAll(/ ?\n[ \n]*/g, "\n")
     .trim();
 }
 
@@ -37,8 +70,10 @@ export const htmlToText = (html: string) => textOf(parseDocument(html).children)
 const ELSEWHERE_TAGS = new Set(["nav", "header", "footer", "aside", "form", "dialog"]);
 const ELSEWHERE =
   /related|recommend|upsell|up-sell|cross-?sell|recently|also-?like|carousel|slider|review|testimonial|faq|question|newsletter|cart|mega-?menu|breadcrumb|cookie|popup|compare/i;
-const SIZE_REGION = /dimension|measurement|(^|[-_ ])specs?($|[-_ ])|specification|product[-_]*(single)?[-_]*(description|details?|specs?)/i;
-const SIZE_HEADING = /^(?:(?:product|overall|general|item|the)\s+)*(?:dimensions?|measurements?|size|sizing|specifications?|specs)(?:\s*(?:&|and)\s*\w+)?\s*:?$/i;
+const SIZE_REGION =
+  /dimension|measurement|(^|[-_ ])specs?($|[-_ ])|specification|product[-_]*(single)?[-_]*(description|details?|specs?)/i;
+const SIZE_HEADING =
+  /^(?:(?:product|overall|general|item|the)\s+)*(?:dimensions?|measurements?|size|sizing|specifications?|specs)(?:\s*(?:&|and)\s*\w+)?\s*:?$/i;
 const MAX_REGION_CHARS = 3000;
 
 const nameOf = (element: Element) => `${element.attribs.class ?? ""} ${element.attribs.id ?? ""}`;
@@ -56,16 +91,24 @@ export function sizeSectionText(html: string): string {
   const read = (element: Element) => textOf([element], (e) => e !== element && isElsewhere(e));
 
   const visit = (node: AnyNode) => {
-    if (!isTag(node) || INVISIBLE.has(node.name)) return;
+    if (!isTag(node) || INVISIBLE.has(node.name)) {
+      return;
+    }
     if (!isWholePage(node)) {
-      if (isElsewhere(node)) return;
+      if (isElsewhere(node)) {
+        return;
+      }
       if (SIZE_REGION.test(nameOf(node)) || node.attribs.itemprop === "description") {
         const text = read(node);
-        if (text && text.length <= MAX_REGION_CHARS) return void found.add(text);
+        if (text && text.length <= MAX_REGION_CHARS) {
+          return void found.add(text);
+        }
       }
       if (node.children.length <= 5) {
         const heading = textOf(node.children);
-        if (heading.length < 40 && SIZE_HEADING.test(heading)) return void addSection(node);
+        if (heading.length < 40 && SIZE_HEADING.test(heading)) {
+          return addSection(node);
+        }
       }
     }
     node.children.forEach(visit);
@@ -74,8 +117,12 @@ export function sizeSectionText(html: string): string {
   const addSection = (heading: Element) => {
     for (let around = heading.parent; around && isTag(around) && !isWholePage(around); around = around.parent) {
       const text = read(around);
-      if (text.length > MAX_REGION_CHARS) return;
-      if (/\d/.test(text)) return void found.add(text);
+      if (text.length > MAX_REGION_CHARS) {
+        return;
+      }
+      if (/\d/.test(text)) {
+        return void found.add(text);
+      }
     }
   };
   parseDocument(html).children.forEach(visit);
@@ -88,16 +135,25 @@ export function sizeSectionText(html: string): string {
 export function extractJsonLd(html: string): Record<string, unknown>[] {
   const found: Record<string, unknown>[] = [];
   const visit = (value: unknown) => {
-    if (Array.isArray(value)) return value.forEach(visit);
-    if (!value || typeof value !== "object") return;
+    if (Array.isArray(value)) {
+      value.forEach(visit);
+      return;
+    }
+    if (!value || typeof value !== "object") {
+      return;
+    }
     const node = value as Record<string, unknown>;
-    if (Array.isArray(node["@graph"])) visit(node["@graph"]);
+    if (Array.isArray(node["@graph"])) {
+      visit(node["@graph"]);
+    }
     found.push(node);
   };
-  for (const block of html.matchAll(/<script\b[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script\s*>/gi)) {
+  for (const block of html.matchAll(
+    /<script\b[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script\s*>/gi,
+  )) {
     try {
       // Some stores wrap the JSON in a CDATA section or leave stray control characters in it.
-      visit(JSON.parse(block[1]!.replace(/^\s*<!\[CDATA\[|\]\]>\s*$/g, "").replace(/[\u0000-\u001f]+/g, " ")));
+      visit(JSON.parse(block[1]!.replaceAll(/^\s*<!\[CDATA\[|\]\]>\s*$/g, "").replaceAll(/[\u0000-\u001F]+/g, " ")));
     } catch {
       // A broken block is that store's problem; the rest of the page may still be fine.
     }
@@ -107,8 +163,11 @@ export function extractJsonLd(html: string): Record<string, unknown>[] {
 
 /** The address in every `<loc>` of a sitemap, and what kind of file it is, if it is a sitemap at all. */
 export function readSitemap(xml: string): { urls: string[]; isIndex: boolean; isSitemap: boolean } {
-  const urls = [...xml.matchAll(/<loc>\s*(?:<!\[CDATA\[)?\s*([^<\]]+?)\s*(?:\]\]>)?\s*<\/loc>/gi)].map((m) => decodeEntities(m[1]!));
+  const urls = [...xml.matchAll(/<loc>\s*(?:<!\[CDATA\[)?\s*([^<\]]+?)\s*(?:\]\]>)?\s*<\/loc>/gi)].map((m) =>
+    decodeEntities(m[1]!),
+  );
   return { urls, isIndex: /<sitemapindex\b/i.test(xml), isSitemap: /<(sitemapindex|urlset)\b/i.test(xml) };
 }
 
-export const asArray = <T>(value: T | T[] | null | undefined): T[] => (value == null ? [] : Array.isArray(value) ? value : [value]);
+export const asArray = <T>(value: T | T[] | null | undefined): T[] =>
+  value == null ? [] : Array.isArray(value) ? value : [value];

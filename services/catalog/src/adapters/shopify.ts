@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 import { HttpError } from "../http.ts";
 import type { RawProduct } from "../types.ts";
 import type { Adapter } from "./types.ts";
@@ -59,20 +60,30 @@ export function toRaw(product: ShopifyProduct, origin: string): RawProduct {
   };
 }
 
-export const shopify: Adapter = async function* ({ source, http, log }) {
-  const origin = new URL(source.baseUrl).origin;
+export const shopify: Adapter = async function* shopify({ source, http, log }) {
+  const { origin } = new URL(source.baseUrl);
   const stillListed: string[] = [];
   let nameless = 0;
 
   for (let page = 1; page <= MAX_PAGES; page++) {
-    const response = await http.get(`${origin}/products.json?limit=${PAGE_SIZE}&page=${page}`, { accept: "application/json" });
-    if (!response.ok) throw new HttpError(`${source.name} answered ${response.status} for its product list. Is it a Shopify store?`, response.status);
+    const response = await http.get(`${origin}/products.json?limit=${PAGE_SIZE}&page=${page}`, {
+      accept: "application/json",
+    });
+    if (!response.ok) {
+      throw new HttpError(
+        `${source.name} answered ${response.status} for its product list. Is it a Shopify store?`,
+        response.status,
+      );
+    }
 
     let list: unknown[];
     try {
       list = z.object({ products: z.array(z.unknown()) }).parse(JSON.parse(response.text)).products;
     } catch {
-      throw new HttpError(`${source.name}'s product list isn't in the shape Shopify uses. Is it a Shopify store?`, response.status);
+      throw new HttpError(
+        `${source.name}'s product list isn't in the shape Shopify uses. Is it a Shopify store?`,
+        response.status,
+      );
     }
 
     for (const entry of list) {
@@ -82,13 +93,22 @@ export const shopify: Adapter = async function* ({ source, http, log }) {
         continue;
       }
       const known = z.object({ id }).safeParse(entry);
-      if (known.success) stillListed.push(String(known.data.id));
-      else nameless++;
+      if (known.success) {
+        stillListed.push(String(known.data.id));
+      } else {
+        nameless++;
+      }
     }
     if (list.length < PAGE_SIZE) {
       const skipped = nameless + stillListed.length;
-      if (skipped > 0) log.warn(`${source.id}: skipped ${skipped} products that were missing basic fields`);
-      return { complete: nameless === 0, reason: nameless > 0 ? `${nameless} products had no id` : undefined, stillListed };
+      if (skipped > 0) {
+        log.warn(`${source.id}: skipped ${skipped} products that were missing basic fields`);
+      }
+      return {
+        complete: nameless === 0,
+        reason: nameless > 0 ? `${nameless} products had no id` : undefined,
+        stillListed,
+      };
     }
   }
   return { complete: false, reason: `it has more than ${MAX_PAGES * PAGE_SIZE} products`, stillListed };

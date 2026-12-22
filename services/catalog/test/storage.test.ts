@@ -1,11 +1,14 @@
 import { randomUUID } from "node:crypto";
+
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
 import { convertImage, mirrorPending, sniffImage } from "../src/images.ts";
 import { silentLogger } from "../src/log.ts";
 import { S3Storage } from "../src/storage.ts";
 import { fakeHttp } from "../src/testing.ts";
-import { createWorld, picture, raw, type World } from "./harness.ts";
+import { createWorld, picture, raw } from "./harness.ts";
+import type { World } from "./harness.ts";
 
 describe("convertImage", () => {
   it("makes a full picture and a thumbnail, both WebP", async () => {
@@ -17,7 +20,9 @@ describe("convertImage", () => {
 
   it("refuses what isn't a picture, whatever it is called", async () => {
     const jpeg = await picture();
-    await expect(convertImage(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'))).rejects.toThrow(/isn't a JPEG/);
+    await expect(convertImage(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'))).rejects.toThrow(
+      /isn't a JPEG/,
+    );
     await expect(convertImage(jpeg.subarray(0, 200))).rejects.toThrow(/couldn't be read/);
     await expect(convertImage(await picture("#fff", 50, 50))).rejects.toThrow(/only 50 x 50/);
     await expect(convertImage(await picture("#fff", 9000, 9000))).rejects.toThrow(/couldn't be read/);
@@ -29,7 +34,7 @@ describe("mirroring", () => {
   beforeAll(async () => {
     world = await createWorld();
   });
-  afterAll(() => world.drop());
+  afterAll(async () => world.drop());
 
   it("stores the same picture once, and tries again after a passing failure", async () => {
     await world.scrape([raw("a"), raw("b"), raw("c")]);
@@ -46,8 +51,16 @@ describe("mirroring", () => {
 
   it("never hands one picture to two workers", async () => {
     await world.scrape(Array.from({ length: 12 }, (_, i) => raw(`many-${i}`)));
-    const deps = { pool: world.pool, http: { ...fakeHttp({}), download: async (url: string) => ({ status: 200, ok: true, bytes: await picture(), url }) }, storage: world.storage, log: silentLogger };
-    const claimed = await Promise.all([1, 2, 3, 4].map(() => mirrorPending(deps, 6)));
+    const deps = {
+      pool: world.pool,
+      http: {
+        ...fakeHttp({}),
+        download: async (url: string) => ({ status: 200, ok: true, bytes: await picture(), url }),
+      },
+      storage: world.storage,
+      log: silentLogger,
+    };
+    const claimed = await Promise.all([1, 2, 3, 4].map(async () => mirrorPending(deps, 6)));
     expect(claimed.reduce((sum, c) => sum + c.claimed, 0)).toBe(12);
   });
 });
@@ -58,12 +71,23 @@ describe.skipIf(!endpoint)("a real S3 store", () => {
   it("serves mirrored pictures to other sites while the retailer is unreachable", async () => {
     const world = await createWorld();
     const bucket = `catalog-test-${randomUUID()}`;
-    const storage = new S3Storage({ endpoint, region: "us-east-1", bucket, accessKeyId: process.env.S3_TEST_ACCESS_KEY!, secretAccessKey: process.env.S3_TEST_SECRET_KEY!, manageBucket: true, corsOrigins: ["https://floorfable.test"] });
+    const storage = new S3Storage({
+      endpoint,
+      region: "us-east-1",
+      bucket,
+      accessKeyId: process.env.S3_TEST_ACCESS_KEY!,
+      secretAccessKey: process.env.S3_TEST_SECRET_KEY!,
+      manageBucket: true,
+      corsOrigins: ["https://floorfable.test"],
+    });
     try {
       await storage.prepareBucket();
       await storage.prepareBucket();
       await world.scrape([raw("a")]);
-      const online = { ...fakeHttp({}), download: async (url: string) => ({ status: 200, ok: true, bytes: await picture(), url }) };
+      const online = {
+        ...fakeHttp({}),
+        download: async (url: string) => ({ status: 200, ok: true, bytes: await picture(), url }),
+      };
       await mirrorPending({ pool: world.pool, http: online, storage, log: silentLogger });
 
       // From here on nothing can reach the retailer: the API and the browser only ever see our copy.

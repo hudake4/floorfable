@@ -92,7 +92,7 @@ Size, price, currency and stock are judged **on the same option**: `inStock=true
 
 ### The contract
 
-[`contract.ts`](./src/contract.ts) describes every answer once, with Zod. `openapi.json` is generated from it (`npm run openapi`), and the app's client in `src/lib/catalog/client.ts` checks answers with it.
+[`contract.ts`](./src/contract.ts) describes every answer once, with Zod. `openapi.json` is generated from it (`npm run openapi`), and the app's client in `src/server/catalog/client.ts` checks answers with it.
 
 ## Reading stores safely
 

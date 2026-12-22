@@ -1,8 +1,8 @@
-export interface Logger {
+export type Logger = {
   info(message: string): void;
   warn(message: string): void;
   error(message: string): void;
-}
+};
 
 const stamp = () => new Date().toISOString();
 

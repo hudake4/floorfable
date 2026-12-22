@@ -1,11 +1,20 @@
 import { fileURLToPath } from "node:url";
+
 import { describe, expect, it } from "vitest";
+
 import { loadApiConfig, loadSources, loadWorkerConfig, parseSources } from "./config.ts";
 
 describe("parseSources", () => {
   it("fills in the usual settings", () => {
     const [s] = parseSources([{ id: "medley", name: "Medley", type: "shopify", baseUrl: "https://medleyhome.com" }]);
-    expect(s).toMatchObject({ enabled: true, currency: "USD", defaultUnit: "in", detailPages: false, maxDetailPages: 150, maxPages: 2000 });
+    expect(s).toMatchObject({
+      enabled: true,
+      currency: "USD",
+      defaultUnit: "in",
+      detailPages: false,
+      maxDetailPages: 150,
+      maxPages: 2000,
+    });
   });
 
   it("turns away a store list with a mistake in it", () => {
@@ -27,17 +36,38 @@ describe("parseSources", () => {
   });
 
   it("names the file when it can't be read", () => {
-    expect(() => loadSources("/nowhere/sources.json")).toThrow(/Couldn't read the list of stores at \/nowhere\/sources\.json/);
+    expect(() => loadSources("/nowhere/sources.json")).toThrow(
+      /Couldn't read the list of stores at \/nowhere\/sources\.json/,
+    );
   });
 });
 
 const api = { DATABASE_URL: "postgres://db/catalog", S3_PUBLIC_URL: "https://pictures.test/catalog/" };
-const worker = { DATABASE_URL: "postgres://db/catalog", S3_BUCKET: "catalog", S3_ACCESS_KEY_ID: "id", S3_SECRET_ACCESS_KEY: "secret" };
+const worker = {
+  DATABASE_URL: "postgres://db/catalog",
+  S3_BUCKET: "catalog",
+  S3_ACCESS_KEY_ID: "id",
+  S3_SECRET_ACCESS_KEY: "secret",
+};
 
 describe("settings", () => {
   it("have sensible defaults", () => {
-    expect(loadApiConfig(api)).toMatchObject({ host: "127.0.0.1", port: 4100, token: null, cacheTtlMs: 120_000, imageBaseUrl: "https://pictures.test/catalog" });
-    expect(loadWorkerConfig(worker)).toMatchObject({ refreshMs: 6 * 3_600_000, retryMs: 30 * 60_000, concurrency: 3, requestDelayMs: 1000, mirrorUnconfirmed: false, rugHeightCm: null, userAgent: "FloorfableCatalogBot/0.2" });
+    expect(loadApiConfig(api)).toMatchObject({
+      host: "127.0.0.1",
+      port: 4100,
+      token: null,
+      cacheTtlMs: 120_000,
+      imageBaseUrl: "https://pictures.test/catalog",
+    });
+    expect(loadWorkerConfig(worker)).toMatchObject({
+      refreshMs: 6 * 3_600_000,
+      retryMs: 30 * 60_000,
+      concurrency: 3,
+      requestDelayMs: 1000,
+      mirrorUnconfirmed: false,
+      rugHeightCm: null,
+      userAgent: "FloorfableCatalogBot/0.2",
+    });
   });
 
   it("say what is missing", () => {
@@ -46,7 +76,18 @@ describe("settings", () => {
   });
 
   it("come from the environment", () => {
-    expect(loadWorkerConfig({ ...worker, CATALOG_REFRESH_HOURS: "1", CATALOG_RUG_HEIGHT_CM: "1", CATALOG_CONTACT: "https://example.test/bot" })).toMatchObject({ refreshMs: 3_600_000, rugHeightCm: 1, userAgent: "FloorfableCatalogBot/0.2 (+https://example.test/bot)" });
+    expect(
+      loadWorkerConfig({
+        ...worker,
+        CATALOG_REFRESH_HOURS: "1",
+        CATALOG_RUG_HEIGHT_CM: "1",
+        CATALOG_CONTACT: "https://example.test/bot",
+      }),
+    ).toMatchObject({
+      refreshMs: 3_600_000,
+      rugHeightCm: 1,
+      userAgent: "FloorfableCatalogBot/0.2 (+https://example.test/bot)",
+    });
   });
 
   it("won't listen to other computers without a token", () => {

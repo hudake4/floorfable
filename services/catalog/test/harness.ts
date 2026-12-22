@@ -1,11 +1,15 @@
 import { randomUUID } from "node:crypto";
+
 import sharp from "sharp";
 import { inject } from "vitest";
+
 import type { Adapter } from "../src/adapters/types.ts";
-import { createApi, type ApiOptions } from "../src/api.ts";
+import { createApi } from "../src/api.ts";
+import type { ApiOptions } from "../src/api.ts";
 import { MemoryCache } from "../src/cache.ts";
 import type { Source } from "../src/config.ts";
-import { migrate, openPool, type Pool } from "../src/database.ts";
+import { migrate, openPool } from "../src/database.ts";
+import type { Pool } from "../src/database.ts";
 import type { HttpClient } from "../src/http.ts";
 import { mirrorPending } from "../src/images.ts";
 import { IngestStore } from "../src/ingest-store.ts";
@@ -14,7 +18,8 @@ import { ReadStore } from "../src/read-store.ts";
 import type { ImageStorage } from "../src/storage.ts";
 import { fakeHttp, source } from "../src/testing.ts";
 import type { RawProduct } from "../src/types.ts";
-import { Worker, type WorkerOptions } from "../src/worker.ts";
+import { Worker } from "../src/worker.ts";
+import type { WorkerOptions } from "../src/worker.ts";
 
 export const IMAGE_BASE = "https://pictures.test/catalog";
 export const timing = { refreshMs: 6 * 3_600_000, retryMs: 30 * 60_000 };
@@ -45,7 +50,10 @@ export class MemoryStorage implements ImageStorage {
   }
 }
 
-export const picture = (color = "#884422", width = 640, height = 480) => sharp({ create: { width, height, channels: 3, background: color } }).jpeg().toBuffer();
+export const picture = async (color = "#884422", width = 640, height = 480) =>
+  sharp({ create: { width, height, channels: 3, background: color } })
+    .jpeg()
+    .toBuffer();
 
 export const raw = (externalId: string, overrides: Partial<RawProduct> = {}): RawProduct => ({
   externalId,
@@ -60,8 +68,11 @@ export const raw = (externalId: string, overrides: Partial<RawProduct> = {}): Ra
 });
 
 /** An adapter that lists what it is told to, and ends the way it is told to. */
-export const listing = (products: RawProduct[], end: { complete?: boolean; reason?: string; stillListed?: string[]; error?: Error } = {}): { shopify: Adapter } => ({
-  shopify: async function* () {
+export const listing = (
+  products: RawProduct[],
+  end: { complete?: boolean; reason?: string; stillListed?: string[]; error?: Error } = {},
+): { shopify: Adapter } => ({
+  async *shopify() {
     yield* products;
     if (end.error) throw end.error;
     return { complete: end.complete ?? true, reason: end.reason, stillListed: end.stillListed ?? [] };
@@ -79,7 +90,9 @@ export async function createWorld(sources: Source[] = [source({ imageRightsConfi
     ...fakeHttp({}),
     async download(url) {
       const found = web[url] ?? fallback;
-      if (found instanceof Error) throw found;
+      if (found instanceof Error) {
+        throw found;
+      }
       return { status: 200, ok: true, bytes: found, url };
     },
   };
@@ -87,7 +100,20 @@ export async function createWorld(sources: Source[] = [source({ imageRightsConfi
   const stop = new AbortController();
 
   const worker = (overrides: Partial<WorkerOptions> = {}) =>
-    new Worker({ store, sources, owner: randomUUID(), concurrency: 1, leaseMs: 60_000, timing, rugHeightCm: null, createHttp: () => http, log: silentLogger, signal: stop.signal, idleMs: 20, ...overrides });
+    new Worker({
+      store,
+      sources,
+      owner: randomUUID(),
+      concurrency: 1,
+      leaseMs: 60_000,
+      timing,
+      rugHeightCm: null,
+      createHttp: () => http,
+      log: silentLogger,
+      signal: stop.signal,
+      idleMs: 20,
+      ...overrides,
+    });
 
   return {
     ...database,
@@ -97,20 +123,40 @@ export async function createWorld(sources: Source[] = [source({ imageRightsConfi
     worker,
     read: new ReadStore(pool),
     /** One reading of a store that lists these products. */
-    scrape: async (products: RawProduct[], end?: Parameters<typeof listing>[1], overrides: Partial<WorkerOptions> = {}) =>
-      (await worker({ adapters: listing(products, end), ...overrides }).runNext({ sourceId: sources[0]!.id, evenIfNotDue: true }))!,
+    scrape: async (
+      products: RawProduct[],
+      end?: Parameters<typeof listing>[1],
+      overrides: Partial<WorkerOptions> = {},
+    ) =>
+      (await worker({ adapters: listing(products, end), ...overrides }).runNext({
+        sourceId: sources[0]!.id,
+        evenIfNotDue: true,
+      }))!,
     mirror: async () => {
-      while ((await mirrorPending({ pool, http, storage, log: silentLogger })).claimed > 0);
+      while ((await mirrorPending({ pool, http, storage, log: silentLogger })).claimed > 0) {}
     },
     api: (overrides: Partial<ApiOptions> = {}) => {
-      const handle = createApi({ store: new ReadStore(pool), cache: new MemoryCache(), cacheTtlMs: 0, staleAfterMs: 86_400_000, imageBaseUrl: IMAGE_BASE, token: null, loopbackOnly: false, log: silentLogger, ...overrides });
+      const handle = createApi({
+        store: new ReadStore(pool),
+        cache: new MemoryCache(),
+        cacheTtlMs: 0,
+        staleAfterMs: 86_400_000,
+        imageBaseUrl: IMAGE_BASE,
+        token: null,
+        loopbackOnly: false,
+        log: silentLogger,
+        ...overrides,
+      });
       return async (path: string, init?: RequestInit) => {
         const response = await handle(new Request(`http://localhost${path}`, init));
         const text = await response.text();
         return { status: response.status, headers: response.headers, body: text ? JSON.parse(text) : null };
       };
     },
-    state: async (id: string) => (await pool.query("SELECT state, staging_reasons AS reasons FROM products WHERE id = $1", [id])).rows[0] as { state: string; reasons: string[] } | undefined,
+    state: async (id: string) =>
+      (await pool.query("SELECT state, staging_reasons AS reasons FROM products WHERE id = $1", [id])).rows[0] as
+        | { state: string; reasons: string[] }
+        | undefined,
   };
 }
 

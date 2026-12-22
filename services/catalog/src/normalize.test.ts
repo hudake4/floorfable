@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { normalizeProduct, toCents } from "./normalize.ts";
 import type { RawProduct } from "./types.ts";
 
@@ -18,24 +19,26 @@ const raw = (overrides: Partial<RawProduct> = {}): RawProduct => ({
 
 const product = (overrides: Partial<RawProduct> = {}) => {
   const result = normalizeProduct(raw(overrides), defaults);
-  if (!("product" in result)) throw new Error(`Skipped: ${result.skipped}`);
+  if (!("product" in result)) {
+    throw new Error(`Skipped: ${result.skipped}`);
+  }
   return result.product;
 };
 
 describe("toCents", () => {
   it("reads prices the way stores print them", () => {
-    expect(toCents("3935.00")).toBe(393500);
+    expect(toCents("3935.00")).toBe(393_500);
     expect(toCents(19.99)).toBe(1999);
-    expect(toCents("$1,299.50")).toBe(129950);
-    expect(toCents("1.299,00 €")).toBe(129900);
-    expect(toCents("1.299 €")).toBe(129900);
-    expect(toCents("1 299,50 kr")).toBe(129950);
-    expect(toCents("1,299,000")).toBe(129900000);
+    expect(toCents("$1,299.50")).toBe(129_950);
+    expect(toCents("1.299,00 €")).toBe(129_900);
+    expect(toCents("1.299 €")).toBe(129_900);
+    expect(toCents("1 299,50 kr")).toBe(129_950);
+    expect(toCents("1,299,000")).toBe(129_900_000);
     expect(toCents("49,9")).toBe(4990);
   });
 
   it("takes the low end of a range", () => {
-    expect(toCents("$1,200 - $1,500")).toBe(120000);
+    expect(toCents("$1,200 - $1,500")).toBe(120_000);
     expect(toCents("$99.50–$120")).toBe(9950);
   });
 
@@ -51,9 +54,25 @@ describe("toCents", () => {
 describe("normalizeProduct", () => {
   it("makes a record with a category, options and ids that name the store", () => {
     const p = product();
-    expect(p).toMatchObject({ id: "shop:42", source: "shop", title: "Thatcher Sofa", category: "sofa", description: "A deep sofa." });
+    expect(p).toMatchObject({
+      id: "shop:42",
+      source: "shop",
+      title: "Thatcher Sofa",
+      category: "sofa",
+      description: "A deep sofa.",
+    });
     expect(p.searchTerms).toContain("couch");
-    expect(p.variants).toMatchObject([{ id: "shop:42:s1", title: null, sku: "s1", priceCents: 100000, compareAtCents: null, currency: "USD", inStock: true }]);
+    expect(p.variants).toMatchObject([
+      {
+        id: "shop:42:s1",
+        title: null,
+        sku: "s1",
+        priceCents: 100_000,
+        compareAtCents: null,
+        currency: "USD",
+        inStock: true,
+      },
+    ]);
   });
 
   it("keeps price and stock with the option they belong to", () => {
@@ -63,17 +82,35 @@ describe("normalizeProduct", () => {
         { title: 'Sofa 72"', price: "3935.00", compareAtPrice: "3935.00", available: false },
       ],
     });
-    expect(p.variants.map((v) => [v.priceCents, v.compareAtCents, v.inStock])).toEqual([[419500, 469500, true], [393500, null, false]]);
+    expect(p.variants.map((v) => [v.priceCents, v.compareAtCents, v.inStock])).toEqual([
+      [419_500, 469_500, true],
+      [393_500, null, false],
+    ]);
   });
 
   it("gives every option its own id, even when the store repeats one", () => {
-    const p = product({ variants: [{ title: "a", sku: "x" }, { title: "b", sku: "x" }, { title: "c", externalId: "9", sku: "x" }, { title: null }] });
+    const p = product({
+      variants: [
+        { title: "a", sku: "x" },
+        { title: "b", sku: "x" },
+        { title: "c", externalId: "9", sku: "x" },
+        { title: null },
+      ],
+    });
     expect(p.variants.map((v) => v.externalId)).toEqual(["x", "x~2", "9", "default"]);
   });
 
   it("believes the currency on the page over the store's usual one", () => {
-    const p = product({ variants: [{ title: "a", price: "1.299,00 €", currency: "eur" }, { title: "b", price: 5, currency: "euros" }] });
-    expect(p.variants.map((v) => [v.priceCents, v.currency])).toEqual([[129900, "EUR"], [500, "USD"]]);
+    const p = product({
+      variants: [
+        { title: "a", price: "1.299,00 €", currency: "eur" },
+        { title: "b", price: 5, currency: "euros" },
+      ],
+    });
+    expect(p.variants.map((v) => [v.priceCents, v.currency])).toEqual([
+      [129_900, "EUR"],
+      [500, "USD"],
+    ]);
   });
 
   it("keeps a possible find without a category, so that it shows up in the coverage", () => {
@@ -81,7 +118,9 @@ describe("normalizeProduct", () => {
   });
 
   it("leaves out what isn't furniture and says why", () => {
-    expect(normalizeProduct(raw({ title: "Hudsonia Carbon", productType: "Fabric Sample" }), defaults)).toEqual({ skipped: "not-furniture" });
+    expect(normalizeProduct(raw({ title: "Hudsonia Carbon", productType: "Fabric Sample" }), defaults)).toEqual({
+      skipped: "not-furniture",
+    });
     expect(normalizeProduct(raw({ title: "  " }), defaults)).toEqual({ skipped: "no-title" });
     expect(normalizeProduct(raw({ url: "javascript:alert(1)" }), defaults)).toEqual({ skipped: "bad-url" });
   });
@@ -91,16 +130,26 @@ describe("normalizeProduct", () => {
       const result = normalizeProduct(raw({ description }), { ...defaults, defaultUnit: unit });
       return "product" in result ? result.product.variants[0] : null;
     };
-    expect(sized("<ul><li>Overall: 84&quot;W x 36&quot;D x 32&quot;H</li></ul>")).toMatchObject({ dimensions: { widthCm: 213.4, depthCm: 91.4, heightCm: 81.3 }, dimensionsSource: "description" });
-    expect(sized("Width: 200 Depth: 90", "cm")).toMatchObject({ dimensions: { widthCm: 200, depthCm: 90, heightCm: null } });
-    expect(sized("<p>So comfy.</p>")).toMatchObject({ dimensions: { widthCm: null, depthCm: null, heightCm: null }, dimensionsSource: null });
+    expect(sized("<ul><li>Overall: 84&quot;W x 36&quot;D x 32&quot;H</li></ul>")).toMatchObject({
+      dimensions: { widthCm: 213.4, depthCm: 91.4, heightCm: 81.3 },
+      dimensionsSource: "description",
+    });
+    expect(sized("Width: 200 Depth: 90", "cm")).toMatchObject({
+      dimensions: { widthCm: 200, depthCm: 90, heightCm: null },
+    });
+    expect(sized("<p>So comfy.</p>")).toMatchObject({
+      dimensions: { widthCm: null, depthCm: null, heightCm: null },
+      dimensionsSource: null,
+    });
   });
 
   it("only stands in a height for rugs, only when told to, and says so", () => {
     const rug = raw({ title: "Wool Rug", productType: "Rug", variants: [{ title: "8' x 10'" }] });
     const height = (r: RawProduct, stand: number | null) => {
       const result = normalizeProduct(r, defaults, stand);
-      return "product" in result ? [result.product.variants[0]!.dimensions.heightCm, result.product.variants[0]!.heightNominal] : null;
+      return "product" in result
+        ? [result.product.variants[0]!.dimensions.heightCm, result.product.variants[0]!.heightNominal]
+        : null;
     };
     expect(height(rug, null)).toEqual([null, false]);
     expect(height(rug, 1)).toEqual([1, true]);
@@ -110,7 +159,13 @@ describe("normalizeProduct", () => {
 
   it("cleans pictures: no repeats at other sizes, no odd addresses, a sensible number", () => {
     const p = product({
-      images: ["//cdn.test/a.jpg?v=1&width=500", "https://cdn.test/a.jpg?v=1&width=1500", "data:image/png;base64,AAAA", "https://cdn.test/b.jpg", ...Array.from({ length: 30 }, (_, i) => `https://cdn.test/x${i}.jpg`)],
+      images: [
+        "//cdn.test/a.jpg?v=1&width=500",
+        "https://cdn.test/a.jpg?v=1&width=1500",
+        "data:image/png;base64,AAAA",
+        "https://cdn.test/b.jpg",
+        ...Array.from({ length: 30 }, (_, i) => `https://cdn.test/x${i}.jpg`),
+      ],
     });
     expect(p.images.slice(0, 2)).toEqual(["https://cdn.test/a.jpg?v=1&width=500", "https://cdn.test/b.jpg"]);
     expect(p.images).toHaveLength(8);

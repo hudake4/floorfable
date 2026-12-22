@@ -1,9 +1,11 @@
 import { setTimeout as delay } from "node:timers/promises";
+
 import type { Source } from "./config.ts";
 import type { HttpClient } from "./http.ts";
 import type { IngestStore, Lease } from "./ingest-store.ts";
 import type { Logger } from "./log.ts";
-import { scrapeSource, type RunResult, type ScrapeDeps } from "./scraper.ts";
+import { scrapeSource } from "./scraper.ts";
+import type { RunResult, ScrapeDeps } from "./scraper.ts";
 import { message } from "./types.ts";
 
 /**
@@ -11,7 +13,7 @@ import { message } from "./types.ts";
  * in the database makes sure each store is only ever read by one worker, wherever that worker runs.
  */
 
-export interface WorkerOptions {
+export type WorkerOptions = {
   store: IngestStore;
   sources: Source[];
   owner: string;
@@ -28,7 +30,7 @@ export interface WorkerOptions {
   /** Mirrors a batch of pictures and says how many it took on. */
   mirrorImages?: () => Promise<{ claimed: number }>;
   adapters?: ScrapeDeps["adapters"];
-}
+};
 
 export class Worker {
   private readonly options: WorkerOptions;
@@ -42,8 +44,12 @@ export class Worker {
   /** Works until told to stop, then finishes what it is in the middle of. */
   async run() {
     const { concurrency, mirrorImages } = this.options;
-    const loops = Array.from({ length: concurrency }, () => this.loop(async () => (await this.runNext()) !== null));
-    if (mirrorImages) loops.push(this.loop(async () => (await mirrorImages()).claimed > 0));
+    const loops = Array.from({ length: concurrency }, async () =>
+      this.loop(async () => (await this.runNext()) !== null),
+    );
+    if (mirrorImages) {
+      loops.push(this.loop(async () => (await mirrorImages()).claimed > 0));
+    }
     await Promise.all(loops);
   }
 
@@ -55,9 +61,13 @@ export class Worker {
       try {
         busy = await work();
       } catch (error) {
-        if (!signal.aborted) log.error(message(error));
+        if (!signal.aborted) {
+          log.error(message(error));
+        }
       }
-      if (!busy) await delay(idleMs, undefined, { signal }).catch(() => {});
+      if (!busy) {
+        await delay(idleMs, undefined, { signal }).catch(() => {});
+      }
     }
   }
 

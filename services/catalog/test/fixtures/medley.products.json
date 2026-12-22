@@ -1,68 +1,68 @@
 {
- "products": [
-  {
-   "id": 10390685777968,
-   "title": "Rio Grand Ottoman in Natural Latex",
-   "handle": "rio-grand-ottoman-in-natural-latex",
-   "body_html": "<meta charset=\"utf-8\">\n<p><span>The Rio</span><span> Grand Ottoman is a perfect addition to the Rio </span><span>seating collection, coordinating beautifully with chairs, sofas, and sectionals alike. The ottoman shares similar upholstery details and height for a perfect fit. Handcrafted in the USA, select your ideal size, filling, legs, and coordinating fabric or leather.</span></p>",
-   "vendor": "Medley",
-   "product_type": "Ottoman",
-   "variants": [
+  "products": [
     {
-     "id": 51129570983984,
-     "title": "30\" x 22\" / Cafe",
-     "sku": "rio-grand-ottoman-30x22-lc-00034-042",
-     "price": "1102.50",
-     "compare_at_price": "1225.00",
-     "available": true
+      "id": 10390685777968,
+      "title": "Rio Grand Ottoman in Natural Latex",
+      "handle": "rio-grand-ottoman-in-natural-latex",
+      "body_html": "<meta charset=\"utf-8\">\n<p><span>The Rio</span><span> Grand Ottoman is a perfect addition to the Rio </span><span>seating collection, coordinating beautifully with chairs, sofas, and sectionals alike. The ottoman shares similar upholstery details and height for a perfect fit. Handcrafted in the USA, select your ideal size, filling, legs, and coordinating fabric or leather.</span></p>",
+      "vendor": "Medley",
+      "product_type": "Ottoman",
+      "variants": [
+        {
+          "id": 51129570983984,
+          "title": "30\" x 22\" / Cafe",
+          "sku": "rio-grand-ottoman-30x22-lc-00034-042",
+          "price": "1102.50",
+          "compare_at_price": "1225.00",
+          "available": true
+        },
+        {
+          "id": 51129571082288,
+          "title": "36\" x 24\" / Cafe",
+          "sku": "rio-grand-ottoman-36x24-lc-00036-042",
+          "price": "1255.50",
+          "compare_at_price": "1395.00",
+          "available": true
+        }
+      ],
+      "images": [
+        {
+          "src": "https://cdn.shopify.com/s/files/1/2793/9882/files/rio-ottoman_bb9efa5b-5355-4d64-ba38-7230697b6ae6.jpg?v=1696267875",
+          "position": 1
+        },
+        {
+          "src": "https://cdn.shopify.com/s/files/1/2793/9882/files/rio-ottoman-angle_1_f6513e9f-d90a-4205-becc-d316fbd30624.jpg?v=1696267875",
+          "position": 2
+        }
+      ]
     },
     {
-     "id": 51129571082288,
-     "title": "36\" x 24\" / Cafe",
-     "sku": "rio-grand-ottoman-36x24-lc-00036-042",
-     "price": "1255.50",
-     "compare_at_price": "1395.00",
-     "available": true
+      "id": 10328729845808,
+      "title": "Clara Swivel Chair in Natural Latex",
+      "handle": "clara-swivel-chair-in-natural-latex",
+      "body_html": "<p><meta charset=\"utf-8\"><meta charset=\"utf-8\"><span>With perfectly rounded curves and a slightly wider seat, the </span><span class=\"il\">Clara</span><span> Swivel Chair is an ergonomically lounge-worthy favorite, no matter how you spin it. Made using organic natural latex, plus OEKO-TEX® certified needled wool, wrapped in your choice of fabric, and handcrafted in the US.</span><br></p>",
+      "vendor": "Medley",
+      "product_type": "Accent Chair",
+      "variants": [
+        {
+          "id": 50841566249008,
+          "title": "Default Title",
+          "sku": "clara-swivel-chair-lw-00875",
+          "price": "2395.00",
+          "compare_at_price": "2395.00",
+          "available": true
+        }
+      ],
+      "images": [
+        {
+          "src": "https://cdn.shopify.com/s/files/1/2793/9882/files/clara-chair-acer-mocha-velvet-3.jpg?v=1794978403",
+          "position": 1
+        },
+        {
+          "src": "https://cdn.shopify.com/s/files/1/2793/9882/files/clara-swivel-chair-stonecrop-linen-flax-voya-side-table-white-oak-1.jpg?v=1795113119",
+          "position": 2
+        }
+      ]
     }
-   ],
-   "images": [
-    {
-     "src": "https://cdn.shopify.com/s/files/1/2793/9882/files/rio-ottoman_bb9efa5b-5355-4d64-ba38-7230697b6ae6.jpg?v=1696267875",
-     "position": 1
-    },
-    {
-     "src": "https://cdn.shopify.com/s/files/1/2793/9882/files/rio-ottoman-angle_1_f6513e9f-d90a-4205-becc-d316fbd30624.jpg?v=1696267875",
-     "position": 2
-    }
-   ]
-  },
-  {
-   "id": 10328729845808,
-   "title": "Clara Swivel Chair in Natural Latex",
-   "handle": "clara-swivel-chair-in-natural-latex",
-   "body_html": "<p><meta charset=\"utf-8\"><meta charset=\"utf-8\"><span>With perfectly rounded curves and a slightly wider seat, the </span><span class=\"il\">Clara</span><span> Swivel Chair is an ergonomically lounge-worthy favorite, no matter how you spin it. Made using organic natural latex, plus OEKO-TEX® certified needled wool, wrapped in your choice of fabric, and handcrafted in the US.</span><br></p>",
-   "vendor": "Medley",
-   "product_type": "Accent Chair",
-   "variants": [
-    {
-     "id": 50841566249008,
-     "title": "Default Title",
-     "sku": "clara-swivel-chair-lw-00875",
-     "price": "2395.00",
-     "compare_at_price": "2395.00",
-     "available": true
-    }
-   ],
-   "images": [
-    {
-     "src": "https://cdn.shopify.com/s/files/1/2793/9882/files/clara-chair-acer-mocha-velvet-3.jpg?v=1794978403",
-     "position": 1
-    },
-    {
-     "src": "https://cdn.shopify.com/s/files/1/2793/9882/files/clara-swivel-chair-stonecrop-linen-flax-voya-side-table-white-oak-1.jpg?v=1795113119",
-     "position": 2
-    }
-   ]
-  }
- ]
+  ]
 }

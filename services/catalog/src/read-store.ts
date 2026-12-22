@@ -5,7 +5,7 @@ import type { PublishedProduct } from "./types.ts";
 
 export type SortOrder = "relevance" | "newest" | "price_asc" | "price_desc" | "name";
 
-export interface ProductQuery {
+export type ProductQuery = {
   categories?: string[];
   sources?: string[];
   search?: string;
@@ -19,22 +19,22 @@ export interface ProductQuery {
   sort: SortOrder;
   limit: number;
   offset: number;
-}
+};
 
-export interface StoredProduct {
+export type StoredProduct = {
   id: string;
   source: string;
   listed: boolean;
   published: PublishedProduct;
   firstSeenAt: Date;
   updatedAt: Date;
-}
+};
 
-export interface FoundProduct extends StoredProduct {
+export type FoundProduct = {
   matchingVariantIds: string[];
-}
+} & StoredProduct;
 
-export interface SourceStatus {
+export type SourceStatus = {
   id: string;
   name: string;
   type: string;
@@ -43,10 +43,20 @@ export interface SourceStatus {
   running: boolean;
   next_run_at: Date;
   last_success_at: Date | null;
-  last_run: { startedAt: string; finishedAt: string | null; status: "running" | "success" | "partial" | "failed"; seen: number; saved: number; skipped: number; archived: number; sized: number; error: string | null } | null;
+  last_run: {
+    startedAt: string;
+    finishedAt: string | null;
+    status: "running" | "success" | "partial" | "failed";
+    seen: number;
+    saved: number;
+    skipped: number;
+    archived: number;
+    sized: number;
+    error: string | null;
+  } | null;
   states: Record<string, number>;
   reasons: Record<string, number>;
-}
+};
 
 const ORDER: Record<SortOrder, string> = {
   relevance: "rank DESC, p.first_seen_at DESC, p.id",
@@ -56,7 +66,14 @@ const ORDER: Record<SortOrder, string> = {
   name: "lower(p.title), p.id",
 };
 
-type ProductRow = { id: string; source_id: string; state: string; published: PublishedProduct; first_seen_at: Date; updated_at: Date };
+type ProductRow = {
+  id: string;
+  source_id: string;
+  state: string;
+  published: PublishedProduct;
+  first_seen_at: Date;
+  updated_at: Date;
+};
 
 const toStored = (row: ProductRow): StoredProduct => ({
   id: row.id,
@@ -85,15 +102,33 @@ export class ReadStore {
     const product = ["p.state = 'published'"];
     const variant = ["v.product_id = p.id", "v.active", "v.placeable"];
 
-    if (q.categories) product.push(`p.category = ANY(${param(q.categories)})`);
-    if (q.sources) product.push(`p.source_id = ANY(${param(q.sources)})`);
-    if (q.currency) variant.push(`v.currency = ${param(q.currency)}`);
-    if (q.minPriceCents !== undefined) variant.push(`v.price_cents >= ${param(q.minPriceCents)}`);
-    if (q.maxPriceCents !== undefined) variant.push(`v.price_cents <= ${param(q.maxPriceCents)}`);
-    if (q.maxWidthCm !== undefined) variant.push(`v.width_cm <= ${param(q.maxWidthCm)}`);
-    if (q.maxDepthCm !== undefined) variant.push(`v.depth_cm <= ${param(q.maxDepthCm)}`);
-    if (q.maxHeightCm !== undefined) variant.push(`v.height_cm <= ${param(q.maxHeightCm)}`);
-    if (q.inStock !== undefined) variant.push(`v.in_stock = ${param(q.inStock)}`);
+    if (q.categories) {
+      product.push(`p.category = ANY(${param(q.categories)})`);
+    }
+    if (q.sources) {
+      product.push(`p.source_id = ANY(${param(q.sources)})`);
+    }
+    if (q.currency) {
+      variant.push(`v.currency = ${param(q.currency)}`);
+    }
+    if (q.minPriceCents !== undefined) {
+      variant.push(`v.price_cents >= ${param(q.minPriceCents)}`);
+    }
+    if (q.maxPriceCents !== undefined) {
+      variant.push(`v.price_cents <= ${param(q.maxPriceCents)}`);
+    }
+    if (q.maxWidthCm !== undefined) {
+      variant.push(`v.width_cm <= ${param(q.maxWidthCm)}`);
+    }
+    if (q.maxDepthCm !== undefined) {
+      variant.push(`v.depth_cm <= ${param(q.maxDepthCm)}`);
+    }
+    if (q.maxHeightCm !== undefined) {
+      variant.push(`v.height_cm <= ${param(q.maxHeightCm)}`);
+    }
+    if (q.inStock !== undefined) {
+      variant.push(`v.in_stock = ${param(q.inStock)}`);
+    }
     let rank = "0";
     if (q.search) {
       const words = `websearch_to_tsquery('english', ${param(q.search)})`;
@@ -116,12 +151,17 @@ export class ReadStore {
 
   /** Any product that was ever published, whether or not it is still for sale. */
   async get(id: string): Promise<StoredProduct | null> {
-    const { rows } = await this.pool.query<ProductRow>("SELECT id, source_id, state, published, first_seen_at, updated_at FROM products WHERE id = $1 AND published IS NOT NULL", [id]);
+    const { rows } = await this.pool.query<ProductRow>(
+      "SELECT id, source_id, state, published, first_seen_at, updated_at FROM products WHERE id = $1 AND published IS NOT NULL",
+      [id],
+    );
     return rows[0] ? toStored(rows[0]) : null;
   }
 
   async categoryCounts(): Promise<Map<string, number>> {
-    const { rows } = await this.pool.query<{ category: string; n: number }>("SELECT category, count(*)::int AS n FROM products WHERE state = 'published' GROUP BY category");
+    const { rows } = await this.pool.query<{ category: string; n: number }>(
+      "SELECT category, count(*)::int AS n FROM products WHERE state = 'published' GROUP BY category",
+    );
     return new Map(rows.map((r) => [r.category, r.n]));
   }
 
@@ -141,7 +181,10 @@ export class ReadStore {
 
   /** Asks the workers to read a store, or all of them, as soon as they can. */
   async requestRefresh(sourceId?: string): Promise<string[]> {
-    const { rows } = await this.pool.query<{ id: string }>("UPDATE sources SET refresh_requested_at = coalesce(refresh_requested_at, now()) WHERE enabled AND ($1::text IS NULL OR id = $1) RETURNING id", [sourceId ?? null]);
+    const { rows } = await this.pool.query<{ id: string }>(
+      "UPDATE sources SET refresh_requested_at = coalesce(refresh_requested_at, now()) WHERE enabled AND ($1::text IS NULL OR id = $1) RETURNING id",
+      [sourceId ?? null],
+    );
     return rows.map((r) => r.id).sort();
   }
 }

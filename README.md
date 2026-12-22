@@ -170,7 +170,7 @@ Prices include the caching discount; a one-off reading costs up to half a cent m
 
 ## Furniture catalog
 
-A separate service, in `services/catalog`, reads furniture stores in the background and publishes the products that can be placed in a room: a picture of our own, a description, a category and a full width, depth and height for each option. The app asks it over HTTP through `src/lib/catalog/client.ts`, so shoppers never wait on a store. Furniture search in the app isn't connected to it yet.
+A separate service, in `services/catalog`, reads furniture stores in the background and publishes the products that can be placed in a room: a picture of our own, a description, a category and a full width, depth and height for each option. The app asks it over HTTP through `src/server/catalog/client.ts`, so shoppers never wait on a store. Furniture search in the app isn't connected to it yet.
 
 It has its own dependencies, database and containers. How to run it, the API and how to add a store are in [`services/catalog/README.md`](services/catalog/README.md).
 

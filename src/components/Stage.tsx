@@ -1,13 +1,14 @@
 "use client";
 
 import { OrbitControls } from "@react-three/drei";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { memo, useEffect, useMemo, useRef, type RefObject } from "react";
+import { Canvas, invalidate, useFrame, useThree } from "@react-three/fiber";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import * as THREE from "three";
-import { pointOnWall, wallPieces, WALL_HEIGHT, type Plan, type Room, type Spot, type Wall } from "../lib/plan/build.ts";
+import { wallPieces, WALL_HEIGHT, type Plan, type Room, type Spot, type Wall } from "../lib/plan/build.ts";
 import type { RoomKind } from "../lib/plan/schema.ts";
 import { findRoof } from "../lib/plan/roof.ts";
 import { formatArea, type Units } from "../lib/plan/units.ts";
+import { placePiece, solidWalls } from "../lib/plan/wall-geometry.ts";
 import { findBarriers, findStart, forward, step } from "../lib/plan/walk.ts";
 import { daylight, sunAt, sunDirection, type SunSettings } from "../lib/sun.ts";
 
@@ -15,7 +16,6 @@ const MAT = "#1e5a4e";
 const MAT_LINE = "#4b8a7a";
 const SKY = "#cfe2e8";
 const FOAM = "#f4f6f1";
-const CUT_EDGE = "#12302a";
 const EYE_HEIGHT = 1.6;
 const WALK_SPEED = 2.2;
 const TURN_SPEED = 1.8;
@@ -31,13 +31,14 @@ export function Stage({ plan, mode, units, sun, onLeaveWalk }: Props) {
 
   return (
     <>
-      <Canvas shadows="percentage" dpr={[1, 2]} frameloop={walking ? "always" : "demand"} camera={{ fov: 40, near: 0.05, far: size * 12 }}>
+      <Canvas shadows="percentage" dpr={[1, 2]} frameloop="demand" camera={{ fov: 40, near: 0.05, far: size * 12 }}>
         {sun ? <Sunlight sun={sun} plan={plan} size={size} walking={walking} /> : <EvenLight walking={walking} />}
         <Mat size={size} cell={units === "ft" ? 0.9144 : 1} />
         {sun && !walking && <NorthArrow plan={plan} facing={sun.facing} />}
         <Home plan={plan} walking={walking} />
         {walking ? <Walker plan={plan} held={held.current} onLeave={onLeaveWalk} /> : <Overview plan={plan} size={size} />}
         {!walking && <LabelTracker rooms={plan.rooms} labels={labels} />}
+        <RedrawAfterLoss />
       </Canvas>
       {!walking && (
         <div ref={labels} className="room-labels">
@@ -52,6 +53,17 @@ export function Stage({ plan, mode, units, sun, onLeaveWalk }: Props) {
       {walking && <TouchPad held={held.current} />}
     </>
   );
+}
+
+/** The browser can take the graphics card away, for example during sleep. Nothing else asks for a frame once it's back. */
+function RedrawAfterLoss() {
+  const gl = useThree((state) => state.gl);
+  useEffect(() => {
+    const redraw = () => invalidate();
+    gl.domElement.addEventListener("webglcontextrestored", redraw);
+    return () => gl.domElement.removeEventListener("webglcontextrestored", redraw);
+  }, [gl]);
+  return null;
 }
 
 /** The same light at any hour, with no shadows. Walls facing different ways get slightly different shades, so corners stay clear. */
@@ -85,6 +97,23 @@ function Sunlight({ sun, plan, size, walking }: { sun: SunSettings; plan: Plan; 
   const away = reach * 2;
   const far = away + size * 12;
   const texel = (reach * 2) / SHADOW_PIXELS;
+  const lamp = useRef<THREE.DirectionalLight>(null);
+  const gl = useThree((state) => state.gl);
+
+  // Shadows depend on the sun and the home, not on where you look from, so they're only
+  // drawn again when this renders. Drawing them for every frame of a walk doubled its cost.
+  useLayoutEffect(() => {
+    lamp.current!.shadow.needsUpdate = true;
+  });
+  useEffect(() => {
+    // Shadows are lost along with the graphics card; see RedrawAfterLoss.
+    const redraw = () => {
+      if (lamp.current) lamp.current.shadow.needsUpdate = true;
+    };
+    gl.domElement.addEventListener("webglcontextrestored", redraw);
+    return () => gl.domElement.removeEventListener("webglcontextrestored", redraw);
+  }, [gl]);
+
   return (
     <>
       <color attach="background" args={[light.view]} />
@@ -92,7 +121,9 @@ function Sunlight({ sun, plan, size, walking }: { sun: SunSettings; plan: Plan; 
       <hemisphereLight args={[light.sky.color, light.sky.bounce, light.sky.intensity]} />
       <CornerLight color={light.sky.color} intensity={light.sky.intensity * 0.3} />
       <directionalLight
+        ref={lamp}
         castShadow
+        shadow-autoUpdate={false}
         position={[x * away, y * away, z * away]}
         color={light.sun.color}
         intensity={light.sun.intensity}
@@ -162,9 +193,7 @@ const Home = memo(function Home({ plan, walking }: { plan: Plan; walking: boolea
       {plan.rooms.map((room, i) => (
         <Floor key={i} room={room} ceiling={walking && room.kind !== "outdoor"} />
       ))}
-      {plan.walls.map((wall, i) => (
-        <WallMesh key={i} wall={wall} />
-      ))}
+      <Walls walls={plan.walls} />
     </>
   );
 });
@@ -222,45 +251,34 @@ function LabelTracker({ rooms, labels }: { rooms: Room[]; labels: RefObject<HTML
   return null;
 }
 
-function WallMesh({ wall }: { wall: Wall }) {
-  const angle = -Math.atan2(wall.end.z - wall.start.z, wall.end.x - wall.start.x);
+function Walls({ walls }: { walls: Wall[] }) {
+  const solid = useMemo(() => solidWalls(walls), [walls]);
+  useEffect(() => () => solid.dispose(), [solid]);
   return (
     <>
-      {wallPieces(wall).map((p, i) => {
-        const at = pointOnWall(wall, (p.from + p.to) / 2);
-        const glass = p.material === "glass";
-        return (
-          <mesh
-            key={i}
-            position={[at.x, (p.bottom + p.top) / 2, at.z]}
-            rotation-y={angle}
-            castShadow={!glass}
-            receiveShadow={!glass}
-          >
-            <boxGeometry args={[p.to - p.from, p.top - p.bottom, glass ? 0.02 : wall.thickness]} />
-            {glass ? (
-              <meshStandardMaterial color="#a9d3e0" transparent opacity={0.35} roughness={0.1} />
-            ) : (
-              // Sides are white foam board; the top is dark like the cut walls on a drawn plan.
-              [0, 1, 2, 3, 4, 5].map((side) => (
-                <meshStandardMaterial
-                  key={side}
-                  attach={`material-${side}`}
-                  color={side === 2 && p.top === WALL_HEIGHT ? CUT_EDGE : FOAM}
-                  roughness={0.95}
-                  shadowSide={THREE.DoubleSide}
-                />
-              ))
-            )}
-          </mesh>
-        );
-      })}
+      <mesh geometry={solid} castShadow receiveShadow>
+        <meshStandardMaterial vertexColors roughness={0.95} shadowSide={THREE.DoubleSide} />
+      </mesh>
+      {/* Panes stay separate, so the ones further away are drawn first and show through the nearer ones. */}
+      {walls.flatMap((wall, w) =>
+        wallPieces(wall)
+          .filter((p) => p.material === "glass")
+          .map((p, i) => {
+            const { position, angle } = placePiece(wall, p);
+            return (
+              <mesh key={`${w}-${i}`} position={position} rotation-y={angle}>
+                <boxGeometry args={[p.to - p.from, p.top - p.bottom, 0.02]} />
+                <meshStandardMaterial color="#a9d3e0" transparent opacity={0.35} roughness={0.1} />
+              </mesh>
+            );
+          }),
+      )}
     </>
   );
 }
 
 function Overview({ plan, size }: { plan: Plan; size: number }) {
-  const { camera, size: view, invalidate } = useThree();
+  const { camera, size: view } = useThree();
   const placed = useRef(false);
 
   useEffect(() => {
@@ -274,7 +292,7 @@ function Overview({ plan, size }: { plan: Plan; size: number }) {
     camera.position.set(distance * 0.12, distance * 0.9, distance * 0.42);
     camera.lookAt(0, 0, 0);
     invalidate();
-  }, [camera, view, plan, invalidate]);
+  }, [camera, view, plan]);
 
   return <OrbitControls makeDefault enableDamping maxPolarAngle={Math.PI / 2.1} minDistance={2} maxDistance={size * 5} />;
 }
@@ -290,18 +308,21 @@ const KEY_ACTIONS: Record<string, string> = {
   ArrowRight: "turn-right",
 };
 
+/** Frames are only drawn while something moves. Anything that starts a movement has to ask for the first one. */
 function Walker({ plan, held, onLeave }: { plan: Plan; held: Set<string>; onLeave: () => void }) {
   const { camera, gl } = useThree();
   const barriers = useMemo(() => findBarriers(plan), [plan]);
   const start = useMemo(() => findStart(plan, barriers), [plan, barriers]);
   const at = useRef<Spot>(start.at);
   const look = useRef({ heading: start.heading, pitch: 0 });
+  const moving = useRef(false);
 
   useEffect(() => {
     const lens = camera as THREE.PerspectiveCamera;
     const overviewFov = lens.fov;
     lens.fov = 70;
     lens.updateProjectionMatrix();
+    invalidate();
     return () => {
       lens.fov = overviewFov;
       lens.updateProjectionMatrix();
@@ -317,6 +338,7 @@ function Walker({ plan, held, onLeave }: { plan: Plan; held: Set<string>; onLeav
       if (!action || e.metaKey || e.ctrlKey || e.altKey) return;
       e.preventDefault();
       held.add(action);
+      invalidate();
     };
     const up = (e: KeyboardEvent) => {
       const action = KEY_ACTIONS[e.code];
@@ -340,6 +362,7 @@ function Walker({ plan, held, onLeave }: { plan: Plan; held: Set<string>; onLeav
       if (!canvas.hasPointerCapture(e.pointerId)) return;
       look.current.heading += e.movementX * 0.004;
       look.current.pitch = THREE.MathUtils.clamp(look.current.pitch + e.movementY * 0.004, -1.2, 1.2);
+      invalidate();
     };
     const grab = (e: PointerEvent) => canvas.setPointerCapture(e.pointerId);
     canvas.addEventListener("pointerdown", grab);
@@ -352,7 +375,11 @@ function Walker({ plan, held, onLeave }: { plan: Plan; held: Set<string>; onLeav
   }, [gl]);
 
   useFrame((_, delta) => {
-    const time = Math.min(delta, 0.1);
+    // After standing still, delta covers the whole pause and would make you jump, so take
+    // one ordinary step. Taking none would lose a quick tap.
+    const time = moving.current ? Math.min(delta, 0.1) : 1 / 60;
+    moving.current = held.size > 0;
+    if (moving.current) invalidate();
     const on = (action: string) => (held.has(action) ? 1 : 0);
     look.current.heading += (on("turn-left") - on("turn-right")) * TURN_SPEED * time;
 
@@ -390,6 +417,7 @@ function TouchPad({ held }: { held: Set<string> }) {
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId);
             held.add(action);
+            invalidate();
           }}
           onLostPointerCapture={() => held.delete(action)}
           onContextMenu={(e) => e.preventDefault()}

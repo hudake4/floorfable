@@ -47,17 +47,29 @@ export function startOfDay(date: string, zone: string): number {
   return noon - offset - DAY / 2;
 }
 
+/** Making one of these is slow, and playing the day needs several for every frame. */
+const clocks = new Map<string, Intl.DateTimeFormat>();
+
+function clockFor(zone: string): Intl.DateTimeFormat {
+  let clock = clocks.get(zone);
+  if (!clock) {
+    clock = new Intl.DateTimeFormat("en-US", {
+      timeZone: zone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+      hour: "numeric",
+      minute: "numeric",
+    });
+    clocks.set(zone, clock);
+  }
+  return clock;
+}
+
 /** What a time zone's clocks show, written as if it were UTC. */
 function clockAt(time: number, zone: string): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: zone,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
-    hour: "numeric",
-    minute: "numeric",
-  }).formatToParts(time);
+  const parts = clockFor(zone).formatToParts(time);
   const get = (type: string) => Number(parts.find((p) => p.type === type)!.value);
   return Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"));
 }

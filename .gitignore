@@ -1,3 +1,6 @@
+# Saved readings and test results
+.cache/
+
 # Secrets
 .env
 .env.*
@@ -8,8 +11,12 @@ node_modules/
 dist/
 build/
 .next/
+public/pdfjs/
 coverage/
 
 # Logs and OS files
 *.log
 .DS_Store
+
+next-env.d.ts
+*.tsbuildinfo

@@ -1,44 +1,57 @@
+import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
-import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
+import { createServer } from "node:http";
+import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { text } from "node:stream/consumers";
+
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
+import { z } from "zod";
 
-type Reply = { status?: number; error?: object; text?: string; stop?: string };
+const contentBlockSchema = z.object({
+  type: z.string(),
+  text: z.string().optional(),
+  source: z.object({ media_type: z.string() }).optional(),
+});
+const systemBlockSchema = z.object({ cache_control: z.object({ type: z.string() }) });
+const messageSchema = z.object({ content: z.array(contentBlockSchema) });
 
-/** Stands in for the Anthropic API, so tests need no key and cost nothing. Call it once at the top of a test file. */
-export function fakeClaude() {
-  const claude = { requests: [] as any[], reply: {} as Reply };
-  let api: Server;
-  let cache: string;
+const sentRequestSchema = z.object({
+  model: z.string(),
+  system: z.array(systemBlockSchema),
+  messages: z.array(messageSchema),
+  output_config: z.object({ format: z.object({ type: z.string() }) }),
+});
+
+type SentRequest = z.infer<typeof sentRequestSchema>;
+type FakeReply = { status?: number; error?: { type: string; message: string }; text?: string; stop?: string };
+type FakeClaude = { requests: SentRequest[]; reply: FakeReply };
+
+export function fakeClaude(): FakeClaude {
+  const claude: FakeClaude = { requests: [], reply: {} };
+  const api = createServer((request, response) => {
+    void answer(claude, request, response);
+  });
+  let cacheFolder = "";
 
   beforeAll(async () => {
-    api = createServer(async (req, res) => {
-      let body = "";
-      for await (const chunk of req) body += chunk;
-      claude.requests.push(JSON.parse(body));
-      if (claude.reply.status) {
-        res.writeHead(claude.reply.status, { "content-type": "application/json", "x-should-retry": "false" });
-        return res.end(JSON.stringify({ type: "error", error: claude.reply.error }));
-      }
-      res.writeHead(200, { "content-type": "text/event-stream" });
-      const send = (data: { type: string } & Record<string, unknown>) => res.write(`event: ${data.type}\ndata: ${JSON.stringify(data)}\n\n`);
-      const usage = { input_tokens: 10, output_tokens: 20 };
-      send({ type: "message_start", message: { id: "msg_1", type: "message", role: "assistant", model: "claude-opus-5-6", content: [], stop_reason: null, stop_sequence: null, usage } });
-      send({ type: "content_block_start", index: 0, content_block: { type: "text", text: "" } });
-      send({ type: "content_block_delta", index: 0, delta: { type: "text_delta", text: claude.reply.text ?? "" } });
-      send({ type: "content_block_stop", index: 0 });
-      send({ type: "message_delta", delta: { stop_reason: claude.reply.stop ?? "end_turn", stop_sequence: null }, usage });
-      send({ type: "message_stop" });
-      res.end();
-    });
-    await new Promise<void>((done) => api.listen(0, "127.0.0.1", done));
-    vi.stubEnv("ANTHROPIC_BASE_URL", `http://127.0.0.1:${(api.address() as AddressInfo).port}`);
+    api.listen(0, "127.0.0.1");
+    await once(api, "listening");
+    vi.stubEnv("ANTHROPIC_BASE_URL", `http://127.0.0.1:${portOf(api)}`);
     vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockReturnValue();
+    vi.spyOn(console, "info").mockReturnValue();
   });
+
+  beforeEach(async () => {
+    cacheFolder = await mkdtemp(path.join(tmpdir(), "floorfable-"));
+    vi.stubEnv("FLOORFABLE_CACHE_DIR", cacheFolder);
+    claude.requests = [];
+    claude.reply = {};
+  });
+
+  afterEach(async () => rm(cacheFolder, { recursive: true }));
 
   afterAll(() => {
     api.close();
@@ -46,14 +59,49 @@ export function fakeClaude() {
     vi.restoreAllMocks();
   });
 
-  beforeEach(async () => {
-    cache = await mkdtemp(path.join(tmpdir(), "floorfable-"));
-    vi.stubEnv("FLOORFABLE_CACHE_DIR", cache);
-    claude.requests = [];
-    claude.reply = {};
-  });
-
-  afterEach(() => rm(cache, { recursive: true }));
-
   return claude;
+}
+
+async function answer(claude: FakeClaude, request: IncomingMessage, response: ServerResponse): Promise<void> {
+  const body = await text(request);
+  claude.requests.push(sentRequestSchema.parse(JSON.parse(body)));
+  const { status, error } = claude.reply;
+  if (status === undefined) {
+    response.writeHead(200, { "content-type": "text/event-stream" });
+    response.end(toEventStream(claude.reply));
+  } else {
+    response.writeHead(status, { "content-type": "application/json", "x-should-retry": "false" });
+    response.end(JSON.stringify({ type: "error", error }));
+  }
+}
+
+function toEventStream({ text: reply = "", stop = "end_turn" }: FakeReply): string {
+  const usage = { input_tokens: 10, output_tokens: 20 };
+  const message = {
+    id: "msg_1",
+    type: "message",
+    role: "assistant",
+    model: "claude-opus-5-6",
+    content: [],
+    stop_reason: null,
+    stop_sequence: null,
+    usage,
+  };
+  const events = [
+    { type: "message_start", message },
+    { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+    { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: reply } },
+    { type: "content_block_stop", index: 0 },
+    { type: "message_delta", delta: { stop_reason: stop, stop_sequence: null }, usage },
+    { type: "message_stop" },
+  ];
+  return events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join("");
+}
+
+function portOf(server: Server): number {
+  const address = server.address();
+  if (address === null || typeof address === "string") {
+    throw new Error("The fake Claude server isn't listening on a port.");
+  }
+  return address.port;
 }

@@ -1,0 +1,25 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import type { ReactNode } from "react";
+
+import { AuthForm } from "../../../components/account/AuthForm.tsx";
+import { explainErrorCode } from "../../../lib/auth-messages.ts";
+import { firstValue, safeNext } from "../../../lib/redirect.ts";
+import type { SearchParam } from "../../../lib/redirect.ts";
+import { signInButtons } from "../../../server/providers.ts";
+import { signedInUser } from "../../../server/signed-in-user.ts";
+
+type PageProps = { searchParams: Promise<Record<string, SearchParam>> };
+
+export const metadata: Metadata = { title: "Sign in · Floorfable" };
+
+export default async function LoginPage({ searchParams }: PageProps): Promise<ReactNode> {
+  const { next: wantedPage, error } = await searchParams;
+  const next = safeNext(wantedPage);
+  if (await signedInUser()) {
+    redirect(next);
+  }
+  return (
+    <AuthForm isCreating={false} next={next} buttons={signInButtons()} problem={explainErrorCode(firstValue(error))} />
+  );
+}

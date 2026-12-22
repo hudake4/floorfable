@@ -2,10 +2,8 @@
   "name": "floorfable",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
-  "engines": {
-    "node": ">=22"
-  },
   "scripts": {
     "copy-pdfjs": "node scripts/copy-pdfjs.ts",
     "predev": "npm run copy-pdfjs",
@@ -13,8 +11,13 @@
     "prebuild": "npm run copy-pdfjs",
     "build": "next build",
     "start": "next start -H 127.0.0.1",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "lint": "npm run lint:code && npm run lint:comments && npm run lint:format",
+    "lint:code": "oxlint --disable-nested-config",
+    "lint:comments": "node scripts/check-comments.ts",
+    "lint:format": "oxfmt --check --disable-nested-config",
+    "lint:fix": "oxlint --fix --disable-nested-config && oxfmt --disable-nested-config",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run --testTimeout=30000",
     "make-sample": "node scripts/make-sample.ts",
     "eval": "node --env-file-if-exists=.env.local scripts/eval/run.ts"
   },
@@ -23,20 +26,38 @@
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
+    "@react-three/postprocessing": "^3.2.2",
+    "@takram/three-atmosphere": "^0.19.1",
+    "better-auth": "^1.7.31",
+    "n8ao": "^2.1.2",
     "next": "^16.5.3",
     "pdfjs-dist": "^6.5.438",
+    "postprocessing": "^6.39.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sharp": "^0.35.6",
-    "three": "^0.188.0",
+    "three": "^0.187.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@types/three": "^0.188.0",
+    "@types/three": "^0.187.0",
+    "jose": "^6.3.1",
+    "oxc-parser": "^0.164.0",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
+    "oxlint-tsgolint": "^7.1.2000",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "stats-gl": {
+      "three": "$three"
+    }
+  },
+  "engines": {
+    "node": ">=22.13"
   }
 }

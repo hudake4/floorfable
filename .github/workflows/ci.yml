@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 26
+          cache: npm
+      - id: install
+        run: npm ci
+      - name: Code rules
+        run: npm run lint:code
+      - name: No comments
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run lint:comments
+      - name: Formatting
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run lint:format
+
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+  container:
+    name: Container
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build the image
+        run: docker build --tag floorfable .
+      - name: Start it
+        run: docker run --detach --name floorfable --publish 127.0.0.1:3000:3000 floorfable
+      - name: Wait until it is healthy
+        timeout-minutes: 1
+        run: until [ "$(docker inspect --format '{{.State.Health.Status}}' floorfable)" = healthy ]; do sleep 1; done
+      - name: Open the sample home
+        run: |
+          page=$(curl --fail --silent --show-error http://127.0.0.1:3000/sample)
+          [[ $page =~ /_next/static/[^\"]+\.js ]]
+          curl --fail --silent --show-error --output /dev/null "http://127.0.0.1:3000${BASH_REMATCH[0]}"
+          curl --fail --silent --show-error --output /dev/null http://127.0.0.1:3000/pdfjs/pdf.worker.min.mjs
+      - name: Show its logs
+        if: failure()
+        run: docker logs floorfable

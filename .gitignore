@@ -20,3 +20,6 @@ coverage/
 
 next-env.d.ts
 *.tsbuildinfo
+
+# Accounts and saved Fables
+.data/

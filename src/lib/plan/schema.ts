@@ -62,6 +62,21 @@ export const replySchema = z.object({
 
 export type Reply = z.infer<typeof replySchema>;
 
+/** Checks a RawPlan that comes back from outside, such as a saved Fable. The limits are generous; they only stop nonsense and huge uploads. */
+const coordinate = z.number().min(-1e6).max(1e6);
+const pixel = z.object({ x: coordinate, y: coordinate });
+const metres = z.number().min(0).max(1e5);
+
+export const rawPlanSchema: z.ZodType<RawPlan> = z.object({
+  problem: z.string().max(1000).nullable(),
+  dimensions: z.array(z.object({ meters: metres, start: pixel, end: pixel })).max(500),
+  estimated_width_meters: metres.nullable(),
+  walls: z.array(z.object({ start: pixel, end: pixel, thickness: coordinate, exterior: z.boolean() })).max(5000),
+  openings: z.array(z.object({ kind: z.enum(["door", "window", "passage"]), start: pixel, end: pixel })).max(5000),
+  rooms: z.array(z.object({ name: z.string().max(200), kind: z.enum(ROOM_KINDS), corners: z.array(pixel).max(500) })).max(500),
+  notes: z.array(z.string().max(1000)).max(200),
+});
+
 /**
  * Unpacks Claude's reply. `offset` is where the picture Claude saw sits inside
  * the full picture. Lines with missing numbers are dropped.

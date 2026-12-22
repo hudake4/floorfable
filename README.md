@@ -2,11 +2,11 @@
 
 Upload a floor plan, explore your home in 3D, and get it furnished to your style and budget.
 
-> **Status:** early prototype. You can turn a floor plan, as a PDF or a picture, into a 3D model and walk through it. If a document has several floors, you pick which one to see; they aren't joined into one house yet. Accounts, room photos, the style questionnaire and furniture search aren't built yet.
+> **Status:** early prototype. You can turn a floor plan, as a PDF or a picture, into a 3D model and walk through it. If a document has several floors, you pick which one to see; they aren't joined into one house yet. You can create an account and save floor plans as **Fables** to come back to. Room photos, the style questionnaire and furniture search aren't built yet.
 
 ## Run it
 
-You need Node 22 or later.
+You need Node 22.13 or later.
 
 ```bash
 npm install
@@ -21,7 +21,7 @@ ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.co
 
 To use a key, copy `.env.example` to `.env.local` and paste the key there. Never commit `.env.local`. Each reading is billed to your Anthropic account.
 
-**Don't put this version on the internet.** It has no sign-in, so anyone who found it could spend your Anthropic credit. For that reason it only accepts connections from your own computer.
+**Don't put this version on the internet.** Accounts only decide who can see which Fables. Reading a plan doesn't need one, and anyone can make an account, so anyone who found the app could still spend your Anthropic credit. For that reason it only accepts connections from your own computer.
 
 ## How it works
 
@@ -31,6 +31,22 @@ To use a key, copy `.env.example` to `.env.local` and paste the key there. Never
 4. `src/lib/read-plan.ts` sends it to Claude, which returns walls, doors, windows, rooms and printed measurements in the compact format set by `src/lib/plan/schema.ts`.
 5. `src/lib/plan/build.ts` works out the real-world scale, squares up the walls, closes the corners and cuts the openings.
 6. `src/components/Stage.tsx` draws the result. `src/lib/plan/walk.ts` stops you walking through walls.
+
+## Accounts and Fables
+
+Create an account from the bar across the top (or at `/signup`), or sign in at `/login`. Then save the floor plan on show as a **Fable**. A Fable keeps the picture you uploaded, what Claude read from it, its name, the units and the sun settings. Open it from **Your Fables** in the sidebar, which the account menu and the **Your Fables** link in the top bar jump to, on any device you sign in on. The model comes back as you left it. **Save changes** writes over the open Fable and **Save a copy** makes a second one, handy for trying a different set-up. You can keep 50.
+
+Nothing needs setting up. Everything is kept in one SQLite file, `.data/floorfable.db`, which is created on first use. Set `FLOORFABLE_DATA_DIR` to keep it somewhere else. Back that file up, because it is the only copy; deleting it deletes every account and Fable.
+
+- Passwords are stored as salted scrypt hashes, never as text. Signing in sets a cookie that scripts can't read, good for 30 days, and signing out ends it on the server too.
+- Only a fingerprint of each sign-in cookie is stored, so a copy of the file can't be used to sign in as anyone.
+- Ten wrong passwords for one email locks it for 15 minutes. That also stops its owner for a while.
+- Requests that another website makes through your browser are refused.
+- There's no password reset, email check or account deletion yet.
+
+Signing in leaves the page, so a plan you've just uploaded has to be uploaded again afterwards. That costs nothing: the same picture is never read twice. Signing out from the account menu keeps what's on screen. Pictures of each screen are in `docs/`.
+
+The code is in `src/lib/auth.ts` (passwords, sessions), `src/lib/fables.ts` (saving) the routes under `src/app/api/auth` and `src/app/api/fables`, and the pages `src/app/login`, `src/app/signup` and `src/components/Masthead.tsx`. Every Fable query includes who owns it, so nobody can open, change or delete another person's.
 
 ## Sunlight
 
@@ -79,7 +95,7 @@ Run `eval` after changing the prompt, the model or the format. It stops starting
 - [x] PDFs and documents with several floors
 - [x] Real sunlight by place, date and time
 - [ ] Floors joined into one house, with stairs
-- [ ] Accounts and saved homes
+- [x] Accounts and saved Fables
 - [ ] Room photos, to give the AI more context
 - [ ] Style questionnaire and budget
 - [ ] Furniture from real stores that fits the style, the space and the budget

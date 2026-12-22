@@ -1,5 +1,6 @@
 import { Studio } from "../components/Studio.tsx";
+import { signedInUser } from "../lib/current-user.ts";
 
-export default function Page() {
-  return <Studio />;
+export default async function Page() {
+  return <Studio user={await signedInUser()} />;
 }

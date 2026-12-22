@@ -2,7 +2,10 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
+import type { User } from "../lib/auth.ts";
+import { api, ApiError, jsonBody } from "../lib/client-api.ts";
 import { DocumentError, openDocument } from "../lib/document.ts";
+import type { Fable, FableSettings } from "../lib/fables.ts";
 import type { Floor } from "../lib/floors.ts";
 import { buildPlan, UnusablePlanError, type Plan } from "../lib/plan/build.ts";
 import type { RawPlan } from "../lib/plan/schema.ts";
@@ -10,6 +13,7 @@ import { formatArea, formatLength, type Units } from "../lib/plan/units.ts";
 import { SAMPLE_IMAGE, samplePlan } from "../lib/sample.ts";
 import { guessPlace } from "../lib/places.ts";
 import { defaultSun, type SunSettings } from "../lib/sun.ts";
+import { FablesPanel } from "./Fables.tsx";
 import { PlanOverlay } from "./PlanOverlay.tsx";
 import { SunPanel } from "./SunPanel.tsx";
 
@@ -39,8 +43,11 @@ async function post(url: string, body: FormData, signal: AbortSignal) {
   return result;
 }
 
-export function Studio() {
+export function Studio({ user }: { user: User | null }) {
   const [home, setHome] = useState(sampleHome);
+  /** The saved Fable that's on show, if there is one. Changes to it are saved over it. */
+  const [fable, setFable] = useState<string | null>(null);
+  const [saves, setSaves] = useState(0);
   const [building, setBuilding] = useState<Building | null>(null);
   const [mode, setMode] = useState<"model" | "walk">("model");
   const [units, setUnits] = useState<Units>("ft");
@@ -85,7 +92,7 @@ export function Studio() {
       await job(controller.signal);
     } catch (cause) {
       if (controller.signal.aborted) return;
-      const explained = cause instanceof AppError || cause instanceof DocumentError || cause instanceof UnusablePlanError;
+      const explained = cause instanceof AppError || cause instanceof ApiError || cause instanceof DocumentError || cause instanceof UnusablePlanError;
       if (!explained) console.error(cause);
       setError(explained ? cause.message : "Something went wrong while opening that plan. Try again.");
     } finally {
@@ -107,9 +114,11 @@ export function Studio() {
     return { title, src: urlFor(picture), ...result.image, raw: result.plan, plan, picture };
   }
 
-  function show(next: Home) {
+  /** `same` says the plan is the saved Fable that's already on show, read again. Otherwise it's something new. */
+  function show(next: Home, same = false) {
     setHome(next);
     setMode("model");
+    if (!same) setFable(null);
   }
 
   const upload = (file: File) =>
@@ -141,10 +150,50 @@ export function Studio() {
   };
 
   /** Shows a new reading and remembers it, so going back to that floor is instant. */
-  function keep(next: Home) {
+  function keep(next: Home, same = false) {
     setBuilding((now) => now && { ...now, floors: now.floors.map((f) => (f.picture === next.picture ? { ...f, home: next } : f)) });
-    show(next);
+    show(next, same);
   }
+
+  const settings = (): FableSettings => ({ units, sun: { on: sunOn, settings: sun } });
+
+  /** Saves what's on show to the account: over the open Fable, or as a new one. */
+  async function saveFable(asCopy: boolean) {
+    if (fable && !asCopy) {
+      await api(`/api/fables/${fable}`, { method: "PATCH", ...jsonBody({ title: home.title.trim(), plan: home.raw, settings: settings() }) });
+    } else {
+      // The sample apartment has no upload to send, so its picture comes from the page.
+      const picture = home.picture ?? (await (await fetch(home.src)).blob());
+      const body = new FormData();
+      body.set("picture", picture);
+      body.set("title", home.title.trim());
+      body.set("plan", JSON.stringify(home.raw));
+      body.set("settings", JSON.stringify(settings()));
+      body.set("width", String(home.width));
+      body.set("height", String(home.height));
+      setFable((await api<{ id: string }>("/api/fables", { method: "POST", body })).id);
+    }
+    setSaves((n) => n + 1);
+  }
+
+  const openFable = (id: string) =>
+    run(async (signal) => {
+      setBusy({ task: "Opening your Fable", patience: "This usually takes a second or two." });
+      const saved = await api<Fable>(`/api/fables/${id}`, { signal });
+      const picture = await fetch(`/api/fables/${id}/picture`, { signal }).then((r) => (r.ok ? r.blob() : Promise.reject(new AppError("That Fable's picture couldn't be loaded. Try again."))));
+      const plan = buildPlan(saved.plan);
+      signal.throwIfAborted();
+      setHome({ title: saved.title, src: urlFor(picture), width: saved.width, height: saved.height, raw: saved.plan, plan, picture });
+      setBuilding(null);
+      setMode("model");
+      setUnits(saved.settings.units);
+      setSun(saved.settings.sun.settings);
+      setSunOn(saved.settings.sun.on && saved.settings.sun.settings !== null);
+      setFable(id);
+    });
+
+  // Signing in and out happens elsewhere, and this page stays as it is. Whatever was saved by one person isn't "open" for the next.
+  useEffect(() => setFable(null), [user?.id]);
 
   function cancel() {
     request.current?.abort();
@@ -198,8 +247,7 @@ export function Studio() {
 
       <aside className="sheet">
         <header>
-          <h1>Floorfable</h1>
-          <p>Upload a floor plan and walk through it in 3D.</p>
+          <h1>Upload a floor plan and walk through it in 3D.</h1>
         </header>
 
         <div className="upload">
@@ -231,6 +279,17 @@ export function Studio() {
             </p>
           )}
         </div>
+
+        <FablesPanel
+          user={user}
+          current={fable}
+          title={home.title}
+          onTitle={(title) => setHome((now) => ({ ...now, title }))}
+          onSave={saveFable}
+          onOpen={(id) => void openFable(id)}
+          saves={saves}
+          busy={busy !== null}
+        />
 
         {building && (
           <section>
@@ -274,7 +333,7 @@ export function Studio() {
           {home.picture && !busy && (
             <p className="again">
               Something wrong?{" "}
-              <button type="button" onClick={() => void run(async (signal) => keep(await read(home.picture!, home.title, signal, true)))}>
+              <button type="button" onClick={() => void run(async (signal) => keep(await read(home.picture!, home.title, signal, true), true))}>
                 Read this plan again
               </button>{" "}
               with a more careful model.
